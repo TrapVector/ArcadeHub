@@ -22,11 +22,11 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 
 - [x] **GitHub: Claude GitHub App** installed on this repo. Done: milestone 0 opened a PR.
 - [x] **GitHub: protect `main`** (require a pull request). Done before M0.
-- [ ] **Cloud environment.** Task 1 proposes it, with its tested setup script, through the session's environment tools; you approve the prompt. Details in `setup/cloud-environment.md`. *Check:* that guide's last section, after task 1 merges.
+- [x] **Cloud environment.** Task 1 proposes it, with its tested setup script, through the session's environment tools; you approve the prompt. Details in `setup/cloud-environment.md`. *Check:* that guide's last section, after task 1 merges. **Done 2026-11-29:** a clean session after task 1 merged passed `make check` (lint, types, 73 tests, the end-to-end MCP test, secret scan). The `uv` warning it shows is expected: see `docs/decisions.md`, 2026-11-29, "Live with the `UV_NATIVE_TLS` deprecation warning".
 
 ## Before specific tasks
 
-- [ ] **After task 1 — require the `check` status.** Settings → Branches (or Rules) → the rule for `main` → require status checks to pass → add `check`. *Check:* a PR with a failing check can't be merged.
+- [x] **After task 1 — require the `check` status.** Settings → Branches (or Rules) → the rule for `main` → require status checks to pass → add `check`. *Check:* a PR with a failing check can't be merged. **Done 2026-11-29:** the ruleset on `main` requires `check` from GitHub Actions, with branches kept up to date before merging (read through the GitHub API). No PR has been blocked by a failing check yet.
 - [ ] **Before task 5 — billing on the ArcadeHub project.** The project already exists on your personal Google account. Create a billing account there paid with the business card (Billing → Create account), and link the project to it. Don't move the project into the `continuearcades.com` organization. *Check:* Billing shows the project linked.
 - [ ] **Before task 5 — budget alert.** Billing → Budgets & alerts → create a budget for the project of £10 a month, with alerts at 50% and 100% to your email. *Check:* the budget lists the project.
 - [ ] **Before task 5 — Neon account and project.** Sign up at neon.com (free, no card), create a project in AWS Europe (London), Postgres at its default major version. Task 5 tells you which connection strings to copy into Secret Manager. *Check:* the project's dashboard opens.
