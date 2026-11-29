@@ -49,3 +49,10 @@ Format:
 - **Alternatives:** a hard £0 cap; a £25 cap; keeping a hashed customer ID for repeat-customer analysis (pseudonymized data is still personal data).
 - **Who:** Jeff (milestone 0, stage 1); spec §0 structure: Claude
 - **Revisit if:** repeat-customer analysis becomes a real need; a cost that's genuinely needed would push past about £10 a month.
+
+## 2026-11-29 — Milestone 0, stage 2: profile
+- **Context:** ArcadeHub is a backend data pipeline (scheduled ingest) plus a remote MCP service, with no UI. The seed offers `web-app` (needs a visual UI and preview builds) and `generic`.
+- **Decision:** Use `generic` as the base. Pipeline and MCP-specific rules from `docs/research/data-hub-prep.md` (idempotent ingest, trailing re-pulls, raw retention, synthetic contract fixtures, tool design for models, connector auth) become project rules in `CLAUDE.md` and the spec.
+- **Alternatives:** Write `data-pipeline` and `mcp-server` seed profiles first. Deferred: fold them back into the seed after M1, from real experience (seed feedback).
+- **Who:** Jeff (milestone 0, stage 2)
+- **Revisit if:** The seed gains a data-pipeline or MCP profile before M1 starts.
