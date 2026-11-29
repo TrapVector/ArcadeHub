@@ -105,11 +105,9 @@ def down_server_url() -> Iterator[str]:
 
 
 async def _call(
-    url: str, token: str | None, tool: str, args: dict[str, Any] | None = None
+    url: str, token: str, tool: str, args: dict[str, Any] | None = None
 ) -> tuple[list[str], bool, str]:
-    """Calls a tool with the token as a bearer header, or with none (then it's in the url)."""
-    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
-    transport = StreamableHttpTransport(url, headers=headers)
+    transport = StreamableHttpTransport(url, headers={"Authorization": f"Bearer {token}"})
     async with Client(transport) as client:
         tools = await client.list_tools()
         result = await client.call_tool(tool, args or {}, raise_on_error=False)
@@ -159,39 +157,18 @@ def test_rule1_client_with_a_wrong_token_cant_connect(server_url: str) -> None:
         asyncio.run(_call(server_url, "wrong-token", "catalogue"))
 
 
-@pytest.mark.parametrize(
-    ("suffix", "headers"),
-    [
-        ("/wrong-token", {}),
-        (f"/{TOKEN}x", {}),
-        ("/wrong-token", {"Authorization": f"Bearer {TOKEN}"}),
-        (f"/{TOKEN}/extra", {}),
-    ],
-    ids=["wrong", "longer", "wrong-path-right-header", "extra-segment"],
-)
-def test_rule1_request_with_a_wrong_token_in_the_path_gets_401(
-    server_url: str, suffix: str, headers: dict[str, str]
-) -> None:
-    response = httpx.post(
-        server_url + suffix, json=INITIALIZE, headers={**MCP_HEADERS, **headers}, timeout=10
-    )
-    assert (response.status_code, response.content) == (401, UNAUTHORIZED_BODY)
-
-
-def test_rule1_client_with_the_token_in_the_url_calls_a_tool(server_url: str) -> None:
-    # As Claude's connector does: no headers, the token as the URL's last part.
-    names, is_error, text = asyncio.run(_call(f"{server_url}/{TOKEN}", None, "catalogue"))
-    assert names == ["catalogue", "query"]
-    assert not is_error
-    assert list(parse_catalogue(text)) == ["views", "sources", "caveats"]
-
-
-def test_r9_2_the_server_never_logs_the_token(reader_url: str, tmp_path: Path) -> None:
-    # Spec R7.1 and R9.2: a token in the URL must not reach the logs, right or wrong.
+def test_r9_2_the_server_never_logs_a_token(reader_url: str, tmp_path: Path) -> None:
+    # Spec R9.2: neither the right token nor a wrong one reaches the server's output.
     log = tmp_path / "server.log"
-    wrong = "wrong-path-token-" + secrets.token_hex(8)
+    wrong = "wrong-token-" + secrets.token_hex(8)
     with _server(reader_url, log) as url:
-        asyncio.run(_call(f"{url}/{TOKEN}", None, "catalogue"))
+        asyncio.run(_call(url, TOKEN, "catalogue"))
+        httpx.post(
+            url,
+            json=INITIALIZE,
+            headers={**MCP_HEADERS, "Authorization": f"Bearer {wrong}"},
+            timeout=10,
+        )
         httpx.post(f"{url}/{wrong}", json=INITIALIZE, headers=MCP_HEADERS, timeout=10)
     text = log.read_text()
     assert "Starting MCP server" in text  # the log was captured

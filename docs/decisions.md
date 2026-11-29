@@ -392,3 +392,10 @@ Format:
 - **Alternatives:** one Cloud Run Job for migrations and sync; the owner login inside `db-urls`; separate URL variables per role; GitHub variables; `--allow-unauthenticated` with a deploy account holding Cloud Run Admin; text-only workflow tests; OAuth now.
 - **Who:** Jeff (all answers); Claude (drafts and recommendations)
 - **Revisit if:** Anthropic enables request headers on Jeff's account (then drop the URL form, R7.1 back to header only); Cloud Run's free tier or Neon's Free plan changes.
+
+## 2026-11-29 — Task 5: connector request headers found; auth back to the bearer header
+- **Context:** Mid-task, Jeff found the custom connector's request headers in a further dialog after the first one (name and URL). That removes the reason for the URL-path token in the entry above.
+- **Decision:** Back to the original design: the bearer header only. Spec R7.1 is restored word for word, the 401 body stays `error: unauthorized: missing or wrong bearer token`, `docs/mcp-api.md` stays v1, and no Cloud Logging exclusion is needed. The path-token commit stays in history, undone by a later commit. The uvicorn access log stays off, with its test, so a token pasted into a URL by mistake is never logged (R9.2).
+- **Alternatives:** keeping both ways in.
+- **Who:** Jeff
+- **Revisit if:** the request-header option disappears from Jeff's account.

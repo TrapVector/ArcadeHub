@@ -1,7 +1,4 @@
-"""Contract rule 1 and spec R7.1 at the middleware: 401 before the app runs.
-
-The token comes as a bearer header or as the last part of the path, /mcp/<token>.
-"""
+"""Contract rule 1 and spec R7.1 at the middleware: 401 before the app runs."""
 
 import asyncio
 import hmac
@@ -14,9 +11,8 @@ from starlette.types import Receive, Scope, Send
 
 from arcadehub.server.auth import (
     UNAUTHORIZED_BODY,
-    TokenAuthMiddleware,
+    BearerAuthMiddleware,
     bearer_token,
-    path_token,
     token_matches,
 )
 
@@ -28,30 +24,23 @@ class _App:
 
     def __init__(self) -> None:
         self.calls = 0
-        self.paths: list[tuple[str, bytes]] = []
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         self.calls += 1
-        self.paths.append((scope["path"], scope["raw_path"]))
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"tool ran"})
 
 
-def _post(headers: list[tuple[str, str]], path: str = "/mcp") -> tuple[httpx.Response, int]:
-    response, inner = _post_seen(headers, path)
-    return response, inner.calls
-
-
-def _post_seen(headers: list[tuple[str, str]], path: str) -> tuple[httpx.Response, _App]:
+def _post(headers: list[tuple[str, str]]) -> tuple[httpx.Response, int]:
     inner = _App()
-    app = TokenAuthMiddleware(inner, token=TOKEN, mcp_path="/mcp")
+    app = BearerAuthMiddleware(inner, token=TOKEN)
 
     async def go() -> httpx.Response:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            return await client.post(path, headers=httpx.Headers(headers), content=b"{}")
+            return await client.post("/mcp", headers=httpx.Headers(headers), content=b"{}")
 
-    return asyncio.run(go()), inner
+    return asyncio.run(go()), inner.calls
 
 
 def test_rule1_right_token_reaches_the_app() -> None:
@@ -118,7 +107,7 @@ def test_rule1_lifespan_passes_through() -> None:
         async def send(message: MutableMapping[str, Any]) -> None:
             return None
 
-        await TokenAuthMiddleware(inner, token=TOKEN, mcp_path="/mcp")(scope, receive, send)
+        await BearerAuthMiddleware(inner, token=TOKEN)(scope, receive, send)
 
     asyncio.run(go())
     assert inner_scopes == ["lifespan"]
@@ -126,7 +115,7 @@ def test_rule1_lifespan_passes_through() -> None:
 
 def test_empty_configured_token_is_refused() -> None:
     with pytest.raises(ValueError, match="empty"):
-        TokenAuthMiddleware(_App(), token="", mcp_path="/mcp")
+        BearerAuthMiddleware(_App(), token="")
 
 
 def test_token_matches() -> None:
@@ -156,77 +145,3 @@ def test_token_matches_compares_in_constant_time(monkeypatch: pytest.MonkeyPatch
 )
 def test_bearer_token_parsing(header: str, token: str | None) -> None:
     assert bearer_token(header) == token
-
-
-def test_rule1_right_token_in_the_path_reaches_the_app_as_plain_mcp() -> None:
-    response, inner = _post_seen([], f"/mcp/{TOKEN}")
-    assert (response.status_code, response.text, inner.calls) == (200, "tool ran", 1)
-    # FastMCP sees /mcp, never the token.
-    assert inner.paths == [("/mcp", b"/mcp")]
-
-
-def test_rule1_right_path_token_wins_over_a_wrong_header() -> None:
-    response, calls = _post([("Authorization", "Bearer wrong")], f"/mcp/{TOKEN}")
-    assert (response.status_code, calls) == (200, 1)
-
-
-@pytest.mark.parametrize(
-    ("path", "headers"),
-    [
-        ("/mcp/wrong-token", []),
-        (f"/mcp/{TOKEN}x", []),
-        (f"/mcp/{TOKEN[:-1]}", []),
-        ("/mcp/wrong-token", [("Authorization", f"Bearer {TOKEN}")]),
-        (f"/mcp/{TOKEN}/extra", []),
-        (f"/mcp{TOKEN}", []),
-        (f"/{TOKEN}", []),
-        ("/mcp/", []),
-    ],
-    ids=[
-        "wrong",
-        "longer",
-        "shorter",
-        "wrong-path-right-header",
-        "extra-segment",
-        "no-slash",
-        "other-prefix",
-        "empty",
-    ],
-)
-def test_rule1_missing_or_wrong_path_token_gets_401_and_the_app_never_runs(
-    path: str, headers: list[tuple[str, str]]
-) -> None:
-    response, calls = _post(headers, path)
-    assert response.status_code == 401
-    assert response.content == UNAUTHORIZED_BODY
-    assert calls == 0
-
-
-def test_rule1_path_token_is_compared_in_constant_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[bytes] = []
-    real = hmac.compare_digest
-
-    def spy(a: bytes, b: bytes) -> bool:
-        calls.append(a)
-        return bool(real(a, b))
-
-    monkeypatch.setattr(hmac, "compare_digest", spy)
-    response, _ = _post([], "/mcp/wrong-token")
-    assert response.status_code == 401
-    assert len(calls) == 1
-
-
-@pytest.mark.parametrize(
-    ("path", "token"),
-    [
-        ("/mcp/abc", "abc"),
-        ("/mcp/abc/", None),
-        ("/mcp/a/b", None),
-        ("/mcp/", None),
-        ("/mcp", None),
-        ("/mcpabc", None),
-        ("/other/abc", None),
-    ],
-)
-def test_path_token_parsing(path: str, token: str | None) -> None:
-    assert path_token(path, "/mcp") == token

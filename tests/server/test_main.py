@@ -44,7 +44,7 @@ def test_server_refuses_to_start_naming_the_variable(
 
 def test_server_runs_stateless_with_no_access_log(monkeypatch: pytest.MonkeyPatch) -> None:
     # Stateless: Cloud Run may send one client's requests to different instances.
-    # No access log: it would record the token in the path (R7.1, R9.2).
+    # No access log: a token pasted into a URL by mistake would be recorded (R9.2).
     seen: dict[str, Any] = {}
 
     def fake_run(self: FastMCP, **kwargs: Any) -> None:

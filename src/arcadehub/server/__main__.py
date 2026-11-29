@@ -40,8 +40,7 @@ def main() -> int:
         # instance can stop at any time, so no session is kept between requests
         # (FastMCP's deployment docs, horizontal scaling).
         stateless_http=True,
-        # The access log would record each request's path, which can hold the token
-        # (spec R7.1, R9.2).
+        # No access log: a token pasted into a URL by mistake would be recorded (R9.2).
         uvicorn_config={"access_log": False},
     )
     return 0
