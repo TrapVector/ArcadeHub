@@ -25,3 +25,15 @@ Format:
 - **Alternatives:** None considered.
 - **Who:** Claude (milestone 0, stage 0)
 - **Revisit if:** The seed changes in a way worth pulling in before milestone 1.
+
+## 2026-11-29 — Milestone 0, stage 0: Jeff's answers on working style
+- **Context:** Stage 0 questions from the seed's question bank. The brief already named Jeff as owner and sole user.
+- **Decision:**
+  - Name in docs: "Jeff" (first name only; the repo is public).
+  - Role: business owner and developer; Claude writes the code, Jeff reviews. Nobody else is involved.
+  - Review time: about 2–4 hours a week, so roughly 3–5 task PRs a week.
+  - Questions: 3–5 at a time, each with a recommendation.
+  - Writing (D12): US English, plain and short. Domain terms stay in Jeff's words (takings, half-term, till), as vocabulary, not spelling. The brief and prep doc are in British spelling; new docs use US spelling.
+- **Alternatives:** Full name; British English (Claude's recommendation, to match the existing docs).
+- **Who:** Jeff (milestone 0, stage 0)
+- **Revisit if:** Someone else joins the project, or review time changes a lot.
