@@ -79,8 +79,13 @@ def check_period(period: str) -> Period:
             return allowed
     raise ToolCallError(
         "bad_request",
-        f"period must be one of {', '.join(PERIODS)}; got {period!r}.",
+        f"period must be one of {', '.join(PERIODS)}; got '{_one_line(period)}'.",
     )
+
+
+def _one_line(text: str) -> str:
+    """The value as given, with line breaks shown as \\n and \\r so the error stays one line."""
+    return text.replace("\r", "\\r").replace("\n", "\\n")
 
 
 @dataclass(frozen=True)

@@ -106,7 +106,16 @@ def test_rule12_the_four_periods_are_accepted() -> None:
 def test_rule12_a_period_outside_the_list_is_a_bad_request(period: str) -> None:
     assert _error(lambda: check_period(period)) == (
         f"error: bad_request: period must be one of term, half_term, holiday, inset; "
-        f"got {period!r}."
+        f"got '{period}'."
+    )
+
+
+@pytest.mark.parametrize(
+    ("period", "shown"), [("it's", "it's"), ("half\nterm", "half\\nterm"), ("a\rb", "a\\rb")]
+)
+def test_rule12_a_bad_period_is_quoted_as_agreed_on_one_line(period: str, shown: str) -> None:
+    assert _error(lambda: check_period(period)) == (
+        f"error: bad_request: period must be one of term, half_term, holiday, inset; got '{shown}'."
     )
 
 
