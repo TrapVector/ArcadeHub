@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from arcadehub.db.health import DatabaseUnavailableError
-from arcadehub.db.reader import read_only_session
+from arcadehub.db.reader import _end, read_only_session
 from arcadehub.db.sources import account_zones, source_statuses
 
 T0 = datetime(2026, 11, 1, 5, 0, tzinfo=UTC)
@@ -92,3 +92,17 @@ def test_rule_10_an_unreachable_database_raises_unavailable() -> None:
         read_only_session("host=127.0.0.1 port=1 dbname=x user=x", connect_timeout_s=2),
     ):
         pass
+
+
+def test_a_cancelled_rollback_closes_the_connection_instead_of_masking_the_error(
+    reader_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conn = psycopg.connect(reader_url)
+    conn.execute("SELECT 1")
+
+    def cancelled() -> None:
+        raise psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+
+    monkeypatch.setattr(conn, "rollback", cancelled)
+    _end(conn)
+    assert conn.closed

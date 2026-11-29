@@ -70,11 +70,13 @@ def format_result(
     caveats: Iterable[str] = (),
     untrusted: Iterable[str] = (),
     money: Iterable[str] = (),
+    total_rows: int | None = None,
 ) -> str:
     """The full result text: the `#` lines in order, then the CSV header and rows.
 
     `rows` is the full result; anything past `max_rows` is cut and reported with
-    `truncated=true` and `total_rows` (R7.4). `money` names the GBP columns, which are
+    `truncated=true` and `total_rows` (R7.4). A caller that fetched only the first rows
+    passes the full count as `total_rows`. `money` names the GBP columns, which are
     written with two decimal places.
     """
     if not 1 <= max_rows <= MAX_ROWS_LIMIT:
@@ -92,6 +94,12 @@ def format_result(
             raise ValueError(f"row has {len(row)} cells, expected {len(columns)}")
 
     total = len(rows)
+    if total_rows is not None:
+        if total_rows < total:
+            raise ValueError(f"total_rows {total_rows} is less than the {total} rows given")
+        if total < min(total_rows, max_rows):
+            raise ValueError("rows given stop short of max_rows but total_rows says there are more")
+        total = total_rows
     shown = rows[:max_rows]
     truncated = total > max_rows
 

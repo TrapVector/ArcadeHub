@@ -38,8 +38,21 @@ def read_only_session(
         try:
             yield conn
         finally:
-            if not conn.closed:
-                conn.rollback()
+            _end(conn)
+
+
+def _end(conn: psycopg.Connection) -> None:
+    """Roll back, never masking the error that ended the session.
+
+    A statement timeout can fire just as a statement finishes and cancel the next command
+    instead, which here is the rollback. Then the connection is closed instead.
+    """
+    if conn.closed:
+        return
+    try:
+        conn.rollback()
+    except psycopg.Error:
+        conn.close()
 
 
 def set_statement_timeout(conn: psycopg.Connection, seconds: float) -> None:

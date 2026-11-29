@@ -47,6 +47,25 @@ def function_not_allowed(name: str) -> ToolCallError:
     )
 
 
+# Errors from the database while a checked query runs (arcadehub.db.query).
+TIMEOUT = ToolCallError(
+    "timeout",
+    "the query ran past the 15-second limit. "
+    "Narrow the date range, aggregate more, or use fewer joins.",
+)
+PERMISSION_DENIED = ToolCallError(
+    "not_allowed", "query can only read v_* views. Call catalogue for the list."
+)
+
+
+def postgres_rejected(message: str) -> ToolCallError:
+    first_line = message.strip().splitlines()[0] if message.strip() else "an error"
+    return ToolCallError(
+        "bad_request",
+        f"Postgres rejected the query: {first_line}. Check names and types with catalogue.",
+    )
+
+
 # Functions a query may call, with or without a pg_catalog. prefix. Anything else is refused:
 # set_config could lift the timeout, and query_to_xml and friends run SQL the parser never saw.
 # Some SQL syntax parses as a pg_catalog function (EXTRACT, AT TIME ZONE, POSITION, SUBSTRING,
@@ -98,6 +117,7 @@ ALLOWED_FUNCTIONS: frozenset[str] = frozenset(
 class CheckedQuery:
     """A query that passed, with what the result needs to know about it."""
 
+    statement: str  # the one statement's text, without a trailing semicolon or comment
     views: frozenset[str]  # the v_* views it reads
     # True when it may carry free text from an untrusted column into a computed output
     # column. Deliberately over-cautious: a false positive is safe, a miss isn't.
@@ -116,7 +136,10 @@ def check_query(sql: str, *, views: Mapping[str, ViewDef]) -> CheckedQuery:
         raise EMPTY
     if len(statements) > 1:
         raise MULTIPLE
-    stmt = statements[0].stmt
+    raw = statements[0]
+    stmt = raw.stmt
+    start = raw.stmt_location or 0
+    statement = sql[start : start + raw.stmt_len] if raw.stmt_len else sql[start:]
     if not isinstance(stmt, ast.SelectStmt):
         raise NOT_A_READ
     walker = _Walker(views)
@@ -131,7 +154,7 @@ def check_query(sql: str, *, views: Mapping[str, ViewDef]) -> CheckedQuery:
         # or a CTE's renamed column. Either could carry free text, so count it.
         or bool(walker.column_names - known_names)
     )
-    return CheckedQuery(views=used, touches_untrusted=touches)
+    return CheckedQuery(statement=statement.strip(), views=used, touches_untrusted=touches)
 
 
 class _Walker:

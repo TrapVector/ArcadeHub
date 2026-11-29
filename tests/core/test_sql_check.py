@@ -207,3 +207,32 @@ def test_a_query_that_can_carry_free_text_is_flagged(sql: str) -> None:
 )
 def test_a_query_without_free_text_is_not_flagged(sql: str) -> None:
     assert not check(sql).touches_untrusted
+
+
+@pytest.mark.parametrize(
+    ("sql", "statement"),
+    [
+        ("SELECT 1;", "SELECT 1"),
+        ("  SELECT 'é€' ; -- the end", "SELECT 'é€'"),
+        ("/* first */ SELECT 2 ;;", "SELECT 2"),
+        ("SELECT 3 -- a comment", "SELECT 3 -- a comment"),
+    ],
+)
+def test_the_statement_is_cut_from_its_trailing_semicolons(sql: str, statement: str) -> None:
+    assert check(sql).statement == statement
+
+
+def test_runtime_error_wording() -> None:
+    from arcadehub.core.sql_check import PERMISSION_DENIED, TIMEOUT, postgres_rejected
+
+    assert TIMEOUT.line == (
+        "error: timeout: the query ran past the 15-second limit. "
+        "Narrow the date range, aggregate more, or use fewer joins."
+    )
+    assert PERMISSION_DENIED.line == (
+        "error: not_allowed: query can only read v_* views. Call catalogue for the list."
+    )
+    assert postgres_rejected('column "x" does not exist\nLINE 1: ...').line == (
+        'error: bad_request: Postgres rejected the query: column "x" does not exist. '
+        "Check names and types with catalogue."
+    )
