@@ -105,3 +105,34 @@ def database_url(pg_admin_url: str) -> Iterator[str]:
     """A fresh, empty database for this test run, dropped afterwards."""
     with fresh_database(pg_admin_url) as url:
         yield url
+
+
+@pytest.fixture
+def empty_database_url(pg_admin_url: str) -> Iterator[str]:
+    """A fresh, empty database for one test, dropped afterwards."""
+    with fresh_database(pg_admin_url) as url:
+        yield url
+
+
+@pytest.fixture(scope="module")
+def migrated_database_url(pg_admin_url: str) -> Iterator[str]:
+    """A fresh database with every migration in migrations/ applied, for one test module."""
+    from arcadehub.db.migrate import discover, migrate
+
+    with fresh_database(pg_admin_url) as url:
+        with psycopg.connect(url) as conn:
+            migrate(conn, discover())
+        yield url
+
+
+@pytest.fixture
+def db(migrated_database_url: str) -> Iterator[psycopg.Connection]:
+    """A connection to the migrated database whose changes are rolled back after the test."""
+    with psycopg.connect(migrated_database_url) as conn:
+        # Start the outer transaction now, so every `with conn.transaction()` in a test is
+        # a savepoint inside it and nothing a test writes survives into the next test.
+        conn.execute("SELECT 1")
+        try:
+            yield conn
+        finally:
+            conn.rollback()

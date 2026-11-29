@@ -88,7 +88,7 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 
 ### 4.4 Metrics
 
-- **R4.1** Reach and frequency are stored per period exactly as the platform reports them, in `fact_reach_period`. They are never summed across days, periods or platforms. The `metrics` tool refuses to aggregate them, and says why.
+- **R4.1** Reach and frequency are stored per period exactly as the platform reports them, in `fact_reach_period`. They are never summed across days, periods or platforms. The `metrics` tool refuses to aggregate them, and says why. The one exception to where it's stored: a single post's or story's lifetime reach is kept with its metrics (`fact_content`, `fact_content_snapshot`), and is never added across items either.
 - **R4.2** Platform metric names are mapped to ArcadeHub's names through a versioned mapping. For example, Meta renamed Impressions to Views (Nov 2025) and Reach to Viewers (Jun 2026). Only current platform metrics are requested.
 - **R4.3** A metric a platform doesn't provide for a row is stored as null, never zero.
 - **R4.4** Known gaps are recorded as caveats that `catalogue` reports. Examples: Instagram metrics unavailable under 100 followers, no insights for media inside albums, conversions in the last N days may still change.
@@ -113,7 +113,7 @@ Known from the brief, as a starting point for the contract docs: in the Beyonk e
 
 ### 4.6 Calendar
 
-- **R6.1** `dim_calendar` has one row per date, with day of week, England and Wales bank holiday flag and name, and Hertfordshire school period (`term`, `half_term`, `holiday`, `inset`). School periods come from the `school_periods` table (R8.2); bank holidays from GOV.UK's published list.
+- **R6.1** `dim_calendar` has one row per date, with day of week and England and Wales bank holiday flag and name (from GOV.UK's published list). The calendar view `v_calendar` adds the Hertfordshire school period (`term`, `half_term`, `holiday`, `inset`), worked out when read from the `school_periods` table (R8.2), so a new entry shows straight away.
 - **R6.2** Every date that has a fact has a calendar row. A date with no school-period data is marked `unknown`, never assumed to be term.
 
 ### 4.7 MCP server

@@ -263,3 +263,40 @@ Format:
 - **Alternatives:** `unexport UV_NATIVE_TLS` in the `Makefile` (hides it from `make` only, and patches around a platform quirk); editing the managed file from the setup script (Claude Code owns that file and may rewrite it).
 - **Who:** Jeff (decision); Claude (investigation)
 - **Revisit if:** `uv` stops working in cloud sessions because of this variable, or the platform's file switches to `UV_SYSTEM_CERTS` (then strike through this entry).
+
+## 2026-11-29 — Task 2: Jeff's answers on the schema draft
+- **Context:** Task 2's Ask first: Jeff reviewed the DRAFT `docs/schema.md` ([PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)) before any migration was written.
+- **Decision:**
+  - The draft is agreed as a whole, including the money definitions: `spend_gbp` ex-VAT as reported; `amount_net_gbp` ex-VAT (unconfirmed, R3.4); `amount_gross_gbp` inc-VAT when given; `conversion_value_gbp` as reported; refunds negative (task 6 confirms).
+  - The school period isn't stored in `dim_calendar`: `v_calendar` works it out when read from `school_periods` (latest entry wins, `unknown` when none), so `set_school_period` shows straight away and the context role never writes the calendar. R6.1's wording changed to match.
+  - A post's or story's lifetime reach is stored with its metrics (`fact_content`, `fact_content_snapshot`), not in `fact_reach_period`, and is never added across items. R4.1 now says so.
+  - Tables beyond spec §6: `dim_unit`, `dim_source`, `dim_account`, `dim_campaign`, `dim_ad_group`, `dim_ad`. M1 source names: `bank_holidays`, `meta_page`, `instagram`, `meta_content`, `instagram_stories`, `meta_ads`, `beyonk`, `sumup`.
+  - `hub migrate` reads `ARCADEHUB_DATABASE_URL`, never prints it, and uses the output wording drafted in the session (recorded in the PR description).
+- **Alternatives:** storing the school period in `dim_calendar` and regenerating it (needs the context role to write the calendar); content reach in `fact_reach_period` with a row per post per day; names stored on fact rows instead of `dim_*` tables; `calendar` as the bank-holiday source name.
+- **Who:** Jeff (all five answers); Claude (drafts and recommendations)
+- **Revisit if:** task 8, 9 or 10 finds Meta's current metrics don't fit these columns (minor version bump).
+
+## 2026-11-29 — Task 2: implementation choices
+- **Context:** Details task 2 leaves open (decide and log).
+- **Decision:**
+  - `hub migrate` applies all pending files in one transaction, under an advisory lock, after checking every applied file is present and unchanged and no new file sorts before an applied one. Postgres DDL is transactional, so a failure applies nothing. Migration files are named `NNNN_lowercase_words.sql`. The default folder is `migrations/` at the repo root (task 5's container must include it).
+  - Roles are `NOLOGIN` group roles created by `0001` if missing (roles are cluster-wide). Task 5 creates the login roles and their statement timeout; group-role settings aren't inherited by members.
+  - The context role gets `SELECT` on the new row's ID column only (needed for `INSERT … RETURNING`) and membership of the reader role (to read the views back). Ingest gets insert-only on `raw_payload` and `fact_content_snapshot`, and no delete on `sync_log`.
+  - `annotations.created_at` and `school_periods.created_at` default to the database's `now()`; "latest wins" uses the generated ID, not the time, so tests don't depend on the clock.
+  - Every business-date column on a fact table, and `dim_content.published_date`, is a foreign key to `dim_calendar` (R6.2 by construction).
+  - Money precision: ad-platform money `numeric(18,6)` (Google reports micros), takings `numeric(12,2)`.
+  - The GOV.UK parser ignores unknown extra fields and fails on missing or malformed known ones.
+  - A contract test parses `docs/schema.md` and compares it with the migrated database, so the doc and migrations can't drift.
+- **Alternatives:** one transaction per file (a half-applied run is possible); login roles created in the migration (passwords would need a home); context role reading `annotations` directly; created_at set from the app's clock.
+- **Who:** Claude (M1 task 2)
+- **Revisit if:** a migration ever needs to run outside a transaction (for example `CREATE INDEX CONCURRENTLY`); the runner grows past about 100 lines (switch to Alembic, per stage 5).
+
+## 2026-11-29 — Task 2: schema v1 and wording approved
+- **Context:** The "For you" items on [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5), after the reflection pass.
+- **Decision:**
+  - `docs/schema.md` is v1, including the changes made after the draft review: the ad dims in separate sections, the `gov_uk` platform, `meta_content`'s platform `meta`, no `unit_id` on `dim_source`, the `is_final` wording, ingest unable to delete raw payloads or runs, and no temporary tables for any role.
+  - The four extra `hub migrate` errors are agreed as worded ([Tour 5](https://github.com/TrapVector/ArcadeHub/pull/5#discussion_r4732279085)): missing applied file, out-of-order file, bad file name, missing folder.
+  - The eight `dim_source` descriptions in `migrations/0001_initial.sql` are agreed as worded; `catalogue` shows them.
+- **Alternatives:** —
+- **Who:** Jeff
+- **Revisit if:** `catalogue` in task 3a shows the descriptions read badly to Claude in practice.
