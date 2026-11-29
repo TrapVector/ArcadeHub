@@ -333,7 +333,7 @@ Three group roles (`NOLOGIN`), created by the migration. Task 5 creates one logi
 | `arcadehub_reader` | MCP read tools | Select on `v_*` views. Nothing else: no table, no write (R7.2). The statement timeout is set on its login role (task 5) and per connection by the server (task 3a). |
 | `arcadehub_context` | `add_annotation`, `set_school_period` | Insert into `annotations` and `school_periods`, and read back the new row's ID. Select on `v_*` views, to report what an entry supersedes. Nothing else (R8.1, R8.2). |
 
-No role but the owner can create objects, and the `public` schema grants nothing to `PUBLIC`. Tests prove each line of this table, including what each role can't do.
+No role but the owner can create objects, temporary tables included, and the `public` schema grants nothing to `PUBLIC`. Tests prove each line of this table, including what each role can't do.
 
 ## Validation rules
 

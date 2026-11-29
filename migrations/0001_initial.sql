@@ -480,8 +480,14 @@ BEGIN
 END
 $$;
 
--- Nobody but the owner creates objects, and PUBLIC gets nothing.
+-- Nobody but the owner creates objects, and PUBLIC gets nothing: no schema access and
+-- no temporary tables (which would otherwise let the read role write somewhere).
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+DO $$
+BEGIN
+    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO arcadehub_ingest, arcadehub_reader, arcadehub_context;
 
 -- Ingest: the sync job and /import.

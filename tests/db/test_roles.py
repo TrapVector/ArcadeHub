@@ -78,6 +78,19 @@ def test_no_role_can_create_objects(db: psycopg.Connection, role: str) -> None:
     assert row == (False,)
 
 
+@pytest.mark.parametrize("role", [INGEST, READER, CONTEXT, "public"])
+def test_no_role_can_create_temporary_tables(db: psycopg.Connection, role: str) -> None:
+    row = db.execute(
+        "SELECT has_database_privilege(%s, current_database(), 'TEMPORARY')", (role,)
+    ).fetchone()
+    assert row == (False,)
+
+
+@pytest.mark.parametrize("role", [INGEST, READER, CONTEXT])
+def test_creating_a_temporary_table_is_refused(db: psycopg.Connection, role: str) -> None:
+    refused(db, role, "CREATE TEMP TABLE sneaky (x int)")
+
+
 def test_public_has_no_access_to_the_schema(db: psycopg.Connection) -> None:
     row = db.execute("SELECT has_schema_privilege('public', 'public', 'USAGE')").fetchone()
     assert row == (False,)
