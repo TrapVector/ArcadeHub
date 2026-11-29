@@ -1,0 +1,236 @@
+# Decisions log
+
+Append-only. Newest at the bottom. Claude adds an entry for every judgment call made under "decide and log" in `CLAUDE.md`, and records Jeff's answers to questions ("Task 5: Jeff's answers on …"). Jeff adds entries for product decisions.
+
+To change a decision, add a new entry that says which one it replaces. Don't edit old entries, except to strike through text that's no longer true.
+
+This file merges with `merge=union` (see `.gitattributes`): when a session merges `main` into its branch, entries added on both sides are kept. GitHub's web conflict check ignores that setting, so sessions merge `main` locally before finishing. Always append at the very end.
+
+Format:
+
+```
+## YYYY-MM-DD — short title
+- **Context:** what prompted the decision
+- **Decision:** what was chosen
+- **Alternatives:** what else was considered
+- **Who:** Jeff / Claude (task #, PR link)
+- **Revisit if:** the condition that would reopen it
+```
+
+---
+
+## 2026-11-29 — Started from the project seed
+- **Context:** Milestone 0 setup of ArcadeHub, from `docs/brief.md` and `docs/research/data-hub-prep.md`.
+- **Decision:** Set the project up from `claude-project-seed` version 0.1.0, following its milestone 0 playbook. Milestone 0 work lives on branch `m0/setup` with one pull request.
+- **Alternatives:** None considered.
+- **Who:** Claude (milestone 0, stage 0)
+- **Revisit if:** The seed changes in a way worth pulling in before milestone 1.
+
+## 2026-11-29 — Milestone 0, stage 0: Jeff's answers on working style
+- **Context:** Stage 0 questions from the seed's question bank. The brief already named Jeff as owner and sole user.
+- **Decision:**
+  - Name in docs: "Jeff" (first name only; the repo is public).
+  - Role: business owner and developer; Claude writes the code, Jeff reviews. Nobody else is involved.
+  - Review time: about 2–4 hours a week, so roughly 3–5 task PRs a week.
+  - Questions: 3–5 at a time, each with a recommendation.
+  - Writing (D12): US English, plain and short. Domain terms stay in Jeff's words (takings, half-term, till), as vocabulary, not spelling. The brief and prep doc are in British spelling; new docs use US spelling.
+- **Alternatives:** Full name; British English (Claude's recommendation, to match the existing docs).
+- **Who:** Jeff (milestone 0, stage 0)
+- **Revisit if:** Someone else joins the project, or review time changes a lot.
+
+## 2026-11-29 — Milestone 0, stage 1: vision and goals
+- **Context:** Stage 1. The brief covered what, who, why, success, constraints and non-goals; Jeff confirmed those and answered the gaps. Already decided in the prep doc: D1 working title ArcadeHub; D2 not shared with other franchisees; D4 ads running on Meta, Google and ChatGPT now, Reddit soon.
+- **Decision:**
+  - D8 running cost: stay on free tiers as long as possible. Up to about £10 a month is acceptable, but only for something actually needed, not convenience. Google Cloud budget alert from day one.
+  - D7: Jeff is the only connector user, now and for the foreseeable future.
+  - Optimizing for useful, correct answers first; showcase polish isn't a goal in itself.
+  - D10: customer names and emails are dropped at ingest, before the raw copy is stored. Only counts, amounts and times are kept.
+  - Spec §0 holds the "public code, private data" rule in place of a confidentiality notice, as the brief asked.
+- **Alternatives:** a hard £0 cap; a £25 cap; keeping a hashed customer ID for repeat-customer analysis (pseudonymized data is still personal data).
+- **Who:** Jeff (milestone 0, stage 1); spec §0 structure: Claude
+- **Revisit if:** repeat-customer analysis becomes a real need; a cost that's genuinely needed would push past about £10 a month.
+
+## 2026-11-29 — Milestone 0, stage 2: profile
+- **Context:** ArcadeHub is a backend data pipeline (scheduled ingest) plus a remote MCP service, with no UI. The seed offers `web-app` (needs a visual UI and preview builds) and `generic`.
+- **Decision:** Use `generic` as the base. Pipeline and MCP-specific rules from `docs/research/data-hub-prep.md` (idempotent ingest, trailing re-pulls, raw retention, synthetic contract fixtures, tool design for models, connector auth) become project rules in `CLAUDE.md` and the spec.
+- **Alternatives:** Write `data-pipeline` and `mcp-server` seed profiles first. Deferred: fold them back into the seed after M1, from real experience (seed feedback).
+- **Who:** Jeff (milestone 0, stage 2)
+- **Revisit if:** The seed gains a data-pipeline or MCP profile before M1 starts.
+
+## 2026-11-29 — Milestone 0, stage 3: Jeff's answers on scope (D5, D9, D11, D13)
+- **Context:** Decisions from the prep doc that shape the spec.
+- **Decision:**
+  - D5: takings and bookings arrive in M1 by CSV import of the existing Beyonk and SumUp exports; Good Till API and Beyonk webhooks in M2.
+  - D9: annotations come in through one narrow write tool, `add_annotation`, which writes only to the annotations table (M3). The only exception to read-only.
+  - D11: no bulk export tool for now; open question O12 until a real need appears.
+  - D13: backfill to each API's maximum history, plus older history from exports Jeff already has.
+- **Alternatives:** wait for the till and booking APIs (M2) before any takings; annotations as a repo file (public repo, so business context would have to stay vague); a fixed backfill start date.
+- **Who:** Jeff (milestone 0, stage 3)
+- **Revisit if:** the exports turn out too inconsistent to import reliably; a real need for bulk export appears.
+
+## 2026-11-29 — Spec draft: structure and numbered rules
+- **Context:** Drafted spec §4–9 from `docs/research/data-hub-prep.md` (§3, §5–8) and Jeff's answers.
+- **Decision:** Rules are numbered R<section>.<n> so each maps to a named test. The CLI is one `hub` command (import, sync, backfill, rebuild, migrate). Currency other than GBP fails the run rather than converting. A CSV import with any invalid row imports nothing. Spec review round 1 opened with O1–O12.
+- **Alternatives:** Partial CSV imports that skip bad rows (rejected: silent gaps in takings); currency conversion (out of scope).
+- **Who:** Claude (milestone 0, stage 3)
+- **Revisit if:** Jeff wants a different CLI name or behavior in review.
+
+## 2026-11-29 — Spec review, round 1 (part 1): O1–O7
+- **Context:** Jeff's answers to the first two batches of round 1.
+- **Decision:**
+  - O1: the arcade sometimes trades after midnight at late events. Takings use a 04:00 business-day cut-off (R2.5); marketing data stays on platform calendar days.
+  - O2: "net revenue" is taken as ex-VAT for M1 (R3.4), to be confirmed against exports in the M1 import task.
+  - O3: refunds and cancellations appear in the exports; how exactly is found in the M1 import task. New O13 on refund dating.
+  - O4: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction; the "Party" free-text note is unreliable. Interim rule R5.6 (report by source, caveat on cross-source totals). M1 import task investigates.
+  - O5: each export is believed to have a unique ID column. Exact columns are recorded in a CSV contract doc during the M1 import task, from real exports, without real rows in the repo.
+  - O6: daily syncs at 05:00 Europe/London.
+  - O7: one Facebook Page, one Instagram account, one ad account.
+- **Alternatives:** O1: calendar date only (doesn't fit late events). O6: just after close; twice a day.
+- **Who:** Jeff (spec review round 1); rule wording: Claude
+- **Revisit if:** the O4 investigation finds a reliable way to match MISC till sales to bookings.
+
+## 2026-11-29 — Spec review, round 1 (part 2): O8–O10, O13, write tools
+- **Context:** Jeff's answers; for O9, Claude researched current Instagram story insight availability (web search only: `developers.facebook.com` isn't reachable from the M0 session, so this is to verify at build time).
+- **Decision:**
+  - O8: post and reel metrics snapshotted daily for 28 days after publishing, then latest only (R4.5).
+  - O9: API story insights last 24 hours and can't be recovered later. Capture by `story_insights` webhook plus a 4-hourly poll as backup, in M1 (R4.6). Small withheld values stored as null with a flag (R4.7).
+  - O10 and D9: school periods and annotations are both entered through narrow MCP write tools (`set_school_period`, `add_annotation`), both in M1, append-only with latest-wins corrections (§4.8). School dates are not committed to the repo. `add_annotation` moves from M3 to M1.
+  - O13: refunds reduce takings on the refund's own date (R5.7).
+- **Alternatives:** O9: polling only; webhook in M2 (loses story history until then); skip stories. Write tools: annotations in M3; full edit and delete.
+- **Who:** Jeff (spec review round 1); rule wording and the `below_threshold` flag: Claude
+- **Revisit if:** Meta's docs, read at build time, contradict the 24-hour story window or the webhook's availability.
+
+## 2026-11-29 — Spec fixes found in the round 2 read-through
+- **Context:** Re-reading the spec as the M1 builder.
+- **Decision:** R7.1 now covers webhooks: they're authenticated by platform signature, since Meta can't send the bearer token. §6 splits content into `dim_content`, `fact_content` (latest) and `fact_content_snapshot` (R4.5, R4.6), which the earlier table didn't allow for.
+- **Alternatives:** None; these were inconsistencies.
+- **Who:** Claude (spec review round 2)
+- **Revisit if:** —
+
+## 2026-11-29 — Spec review, round 2: O14–O17; spec agreed for M1
+- **Context:** Jeff's answers to round 2.
+- **Decision:**
+  - O14: an export is authoritative for the whole business days it covers; re-importing removes rows missing from the newer file (R5.8).
+  - O15: imports can run on Jeff's machine and in a Claude session, through the same `hub import` command. In a session the file goes to the command as it is, unread (R5.9). How the command reaches the database from each place is a stage 5 decision.
+  - O16: imports happen when Jeff needs them; `catalogue` reports coverage rather than a staleness warning (R5.10).
+  - O17: Claude may add an annotation straight away and says what it logged (R8.5).
+  - Spec agreed for M1. Still open: O3 (how refunds appear; M1 import task), O11 (Meta trailing window; M1 Meta ads task), O12 (bulk export; no milestone).
+- **Alternatives:** O14: add/update only. O15: a private upload bucket. O16: weekly with a warning after 8 days. O17: always confirm first.
+- **Who:** Jeff (spec review round 2)
+- **Revisit if:** importing from a session turns out to expose file contents in the transcript.
+
+## 2026-11-29 — Milestone 0, stage 4: contracts and owned content
+- **Context:** Stage 4. What needs agreeing before code, and what a human owns.
+- **Decision:**
+  - Owned content in the repo: none. Jeff's exports never enter the repo; school periods and annotations live in the database (§4.8).
+  - Contracts: (1) `docs/mcp-api.md`, the MCP tool interface, DRAFT written now, approved as v1 in the M1 MCP tools PR; (2) `docs/schema.md`, database schema and `v_*` views, written and approved in an early M1 task before any ingest; (3) `docs/beyonk-export-format.md` and `docs/sumup-export-format.md`, column names and types only, written from real exports in the M1 import task.
+  - In the MCP draft (Claude's choices): results open with `#` metadata lines and then CSV; five error codes; weeks run Monday to Sunday; a 3-year maximum range; `max_rows` up to 1000.
+- **Alternatives:** draft the schema in M0 too (would guess at Meta fields); write all contracts in M1 (blocks safe parallel tasks).
+- **Who:** Jeff (contract list and timing); Claude (draft details)
+- **Revisit if:** the MCP tools task finds the result format awkward for Claude in practice.
+
+## 2026-11-29 — Milestone 0, stage 5: tech stack (D3)
+- **Context:** Stage 5. Prep doc option A, checked against current free tiers by web search (provider pages weren't directly reachable): Cloud Run services 180k vCPU-s and 2M requests a month free, jobs 240k vCPU-s; Cloud Scheduler 3 free jobs per billing account; Neon Free 1 GB and 100 CU-hours per project, no overage billing; Secret Manager 6 active versions free. Expected cost £0 a month.
+- **Decision:**
+  - D3: Google Cloud (Cloud Run service and one job, two Scheduler jobs, Secret Manager, Logging, Monitoring) plus Neon Postgres Free.
+  - Stack as listed in `docs/m0-claude-md-draft.md` (becomes `CLAUDE.md` §Stack, the allowed dependency list): Python 3.12 + uv, FastMCP (pinned), httpx, Pydantic v2, psycopg 3 with plain SQL migrations, argparse, pytest, ruff, mypy --strict, gitleaks, make; deploy from GitHub Actions via Workload Identity Federation.
+  - O15 follow-up: `hub import` sends files to a `POST /import` endpoint protected by its own import token, so DB credentials stay in Google Cloud (spec §5.5).
+  - Jeff asked whether the stack has enough exemplar material for agent-led development. Claude's assessment: very deep for everything except FastMCP (young, API churn) and the Meta Graph API (frequent changes). Mitigations, agreed: pin FastMCP exactly; keep the MCP layer thin over tested plain functions; an end-to-end test drives the real server with an MCP client over HTTP inside `make check`; docs hosts (FastMCP, Meta developers, Google Cloud, Neon) go on the cloud environment allowlist, and sessions read current docs for fast-moving APIs.
+  - Jeff's rule: any opportunity to fail during `check` is a win and should be taken.
+- **Alternatives:** Fly.io or Render; direct DB connection for imports; SQLAlchemy Core + Alembic; Typer; pyright; just; the official `mcp` SDK's server.
+- **Who:** Jeff (hosting, import path, stack, check rule); Claude (assessment, stack details)
+- **Revisit if:** FastMCP churn costs more than one task's worth of rework; the migration runner grows past about 100 lines (switch to Alembic).
+
+## 2026-11-29 — Operations feedback loop (spec §4.10)
+- **Context:** Jeff asked for system failures and upcoming upstream changes to flow back into the work loop.
+- **Decision:** Failed sync runs create or update sanitized GitHub issues (`sync-failure`, one per source and error type), plus a private Cloud Monitoring email alert, both in M1. A monthly scheduled Claude Code session checks upstream changelogs against what the repo uses and files `upstream-change` issues; set up at the end of M1. Issue text holds no data (§0, R10.2).
+- **Alternatives:** issues only; a daily Claude health check via the connector; fortnightly watch; both in M2.
+- **Who:** Jeff (idea, channels, cadence, timing); Claude (design)
+- **Revisit if:** the issue volume becomes noise, or the watch never finds anything for three months running.
+
+## 2026-11-29 — M0 working file for CLAUDE.md
+- **Context:** `CLAUDE.md` must stay in seed mode until stage 10, so a resumed session follows the playbook.
+- **Decision:** Agreed CLAUDE.md sections are kept in `docs/m0-claude-md-draft.md` until stage 10, then moved and the file deleted.
+- **Alternatives:** Write CLAUDE.md in place now (breaks resuming).
+- **Who:** Claude (milestone 0)
+- **Revisit if:** —
+
+## 2026-11-29 — Milestone 0, stage 6: workflow and rules
+- **Context:** Stage 6. The review method came from prep doc §13; Jeff answered the rest.
+- **Decision:**
+  - Review happens in GitHub: reflection pass, then a numbered review tour with `🤖 Claude:` labels, as written in `docs/workflow.md`.
+  - Parallel sessions: one at a time to start; up to two (parallel ok tasks only) after about three merged tasks.
+  - Always ask, beyond the defaults: model-facing wording (tool names, descriptions, results, errors); anything touching Google Cloud; metric definitions; scheduled tasks, labels and automations.
+  - Model: the strongest available for every task session; lighter for routine doc-only fixes.
+  - Sessions watch their PRs, keep them green and answer threads.
+  - Claude's additions: issue-fix branches named `fix/<issue>-<name>`; architecture folders under `src/arcadehub/`; lint-enforced pure core and clock; a project "Never" list for public-repo data safety.
+- **Alternatives:** two sessions from the start; default model with the strongest for hard tasks; sessions stop after the final message.
+- **Who:** Jeff (parallelism, ask list, model, PR watching); Claude (folder names, branch naming for issues, Never additions)
+- **Revisit if:** review load becomes the bottleneck (more parallelism), or tours become noise.
+
+## 2026-11-29 — Milestone 0, stage 7: before you start
+- **Context:** Stage 7. Jeff: branch protection on `main` already done; the business pays for Google Cloud and later services; no other accounts were confirmed as existing, so all are listed as to-do. Cloud environment: write the guide now and create it in task 1, once the setup script can be tested.
+- **Decision:**
+  - `docs/before-you-start.md` lists each item by the task that needs it, with checks. Long-lead items (Google Ads API application, SumUp and Beyonk questions) are under "Do now".
+  - Six production secrets in Secret Manager, grouped to fit the free allowance; GitHub Actions holds no secret values (Workload Identity Federation).
+  - Cloud environment `arcadehub`: limited network with package managers plus docs hosts only. Production API hosts are deliberately not allowed, so sessions never touch real data. Optional exception: the service host plus import token, for session imports.
+  - `scripts/cloud-install.sh` now runs `uv sync --frozen` only when the lockfile changes; the setup script (Postgres, gitleaks, uv) is written and tested in task 1.
+  - Proposed regions (confirmed in task 4's Ask first): Neon in AWS Europe (London); Cloud Run in europe-west2 (London).
+- **Alternatives:** create the environment now (its script can't be tested yet); allow production API hosts in sessions (rejected: real data in a public-repo workflow).
+- **Who:** Jeff (billing, timing); Claude (secret grouping, host list, regions proposal)
+- **Revisit if:** a task genuinely needs a production host in a session.
+
+## 2026-11-29 — Milestone 0, stage 8: roadmap
+- **Context:** Stage 8, from prep doc §9 adjusted for the agreed scope (annotations, stories, failure loop in M1).
+- **Decision:** M1 "Ask it about Meta and takings", M2 "Live takings and every running channel" (order: Good Till API, Beyonk webhooks, ChatGPT Ads, Google Ads when approved), M3 "Reddit and context". M1 exit check: five real questions spot-checked correct, seven days of gap-free Instagram capture, cost within free tiers. Go/no-go: no-go if two or more answers are wrong or Jeff would still rather export. No fixed dates.
+- **Alternatives:** no-go on lack of use; ads first in M2.
+- **Who:** Jeff (exit check, go/no-go, dates, M2 order); Claude (cost line in the exit check, milestone wording)
+- **Revisit if:** Google Ads approval lands early, or Reddit ads start before M2 ends.
+
+## 2026-11-29 — Milestone 0, stage 9: M1 plan draft
+- **Context:** Stage 9. Twelve tasks from the roadmap's M1 scope, sized for one session and one review each.
+- **Decision:** Order: scaffold and CI; schema contract and calendar; MCP server core; context write tools (parallel with deploy); deploy and connector; import (parallel with sync); scheduled sync and failure reporting; Meta organic; Meta content and stories; Meta ads (parallel with content); `metrics` and `content` tools; upstream watch and exit readiness. Bank holidays are the first synced source, so the sync and failure machinery is proven before Meta. Deploy comes before import so `/import` exists in production. Task numbers in `docs/before-you-start.md` follow this plan (deploy is task 5, not task 4 as an earlier entry said).
+- **Alternatives:** Meta first, before the sync machinery (riskier: two hard things in one task); `metrics` before the data exists (tests only on fixtures, so it's later instead).
+- **Who:** Claude (draft for Jeff's review)
+- **Revisit if:** Jeff's review changes order or size.
+
+## 2026-11-29 — Milestone 0, stage 9: M1 plan agreed
+- **Context:** Jeff's review of the M1 plan draft.
+- **Decision:**
+  - Order kept. Task 3 split into 3 (auth, result format, end-to-end harness) and 3a (`catalogue`, `query`); task 6 split into 6 (contracts and import) and 6a (refunds, VAT and MISC investigation, through the connector's `query` tool, never by reading files). Thirteen tasks.
+  - Agreed now: package `arcadehub`, CLI `hub` (task 1); Cloud Run `europe-west2` and Neon AWS Europe, both London (task 5).
+  - Every task's Done when agreed as drafted.
+  - Atomic commits (Jeff): each task is a sequence of small, self-contained commits, each passing `make check`, listed in the draft PR first. The review path and tour follow the commit history with a light narrative, instead of a file-by-file walk (`docs/workflow.md`).
+  - Models (Jeff; replaces the stage 6 "strongest model throughout" entry): model and effort match each task's complexity, which in practice means Opus for most work here.
+- **Alternatives:** Meta organic before import; keeping 3 and 6 whole.
+- **Who:** Jeff (splits, answers, commit rule, model rule); Claude (split boundaries)
+- **Revisit if:** a task still runs past one review sitting; split it further as `Na`.
+
+## 2026-11-29 — Milestone 0 complete
+- **Context:** All milestone 0 stages done; `bash seed/check.sh` passed (14 M1 tasks, counting 3a and 6a; the stage 9 entry's "thirteen" was a miscount).
+- **Decision:** Milestone 0 is complete. Profile: `generic`, plus pipeline and MCP rules from the prep doc. Seed version 0.1.0. `docs/brief.md` moved into the spec and deleted; `seed/` deleted. `docs/research/data-hub-prep.md` kept as background research (the spec wins where they differ). `setup/local-setup.md` is written in M1 task 6, when there's something to run locally.
+- **Left open:** spec O3 (how refunds appear; task 6a), O11 (Meta ads trailing window; task 10), O12 (bulk export; no milestone). Contracts: `docs/mcp-api.md` DRAFT (v1 in task 3a); `docs/schema.md` (task 2) and the CSV formats (task 6) not yet written. Unverified facts to check at build time: Meta story insight window and `story_insights` webhook (Meta's developer site wasn't reachable from the M0 session); free-tier figures were read from search results, not the providers' pages.
+- **Alternatives:** —
+- **Who:** Claude (milestone 0, stage 10)
+- **Revisit if:** —
+
+## 2026-11-29 — Google Ads API brand verification on a TrapVector subdomain
+- **Context:** Basic access needs brand verification: a verified domain with a homepage and privacy policy. The arcade's own site may sit on the franchise's domain.
+- **Decision:** Use `arcadehub.trapvector.com` (Jeff's portfolio domain) for the homepage and privacy policy, with `trapvector.com` as the authorized and Search Console-verified domain. The page says plainly that Jeff builds and runs ArcadeHub for Continue Arcades Hemel, reading only its own Ads account, read-only. Steps are in `docs/before-you-start.md`.
+- **Alternatives:** the business's own domain (likely not verifiable); a new domain (a cost, for no benefit).
+- **Who:** Jeff (domain); Claude (steps, from web search; to confirm against Google's docs in M2)
+- **Revisit if:** the review rejects the portfolio domain as not matching the business.
+
+## 2026-11-29 — Cloud project stays outside the franchise organization
+- **Context:** Jeff's Google Ads account belongs to his `continuearcades.com` Google account, in an organization the franchise administers, not Jeff. The ArcadeHub Cloud project was created, by accident, on Jeff's personal account. Under the franchise organization, its admins would have full technical access and control over the project (logs, secrets, data pipeline), org policies could block the public connector endpoint, and the project would go with the company account. That conflicts with D2 (not shared with the franchise).
+- **Decision:** Keep the ArcadeHub Cloud project on Jeff's personal Google account, with no organization, billed to the business card through a billing account Jeff controls. Google Ads access is granted by OAuth consent, signed in with Jeff's `continuearcades.com` account, read-only. Brand verification uses `trapvector.com`, which is Jeff's.
+- **Alternatives:** Recreate the project under `continuearcades.com` (gives franchise admins access and control).
+- **Who:** Jeff (organization ownership facts; keep the personal-account project); Claude (recommendation)
+- **Revisit if:** the franchise's Workspace admins block the company account from authorizing third-party apps (then ask them to allow ArcadeHub, or revisit); or Jeff's role in the organization changes.
+
+## 2026-11-29 — Google Ads API Basic access approved
+- **Context:** Jeff completed brand verification (`arcadehub.trapvector.com`, authorized domain `trapvector.com`) and applied for Basic access on the ArcadeHub Cloud project.
+- **Decision:** Basic access is approved (Jeff, 2026-11-29): 15,000 operations a day on production accounts, far more than daily read-only reporting needs. The M2 Google Ads task no longer waits on access. Still open before that task: whether the franchise's Workspace admins let Jeff's `continuearcades.com` account authorize ArcadeHub.
+- **Alternatives:** —
+- **Who:** Jeff
+- **Revisit if:** Google downgrades or revokes access, or the M2 task finds the OAuth grant blocked.
