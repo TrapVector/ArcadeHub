@@ -106,3 +106,15 @@ Format:
 - **Alternatives:** None; these were inconsistencies.
 - **Who:** Claude (spec review round 2)
 - **Revisit if:** —
+
+## 2026-11-29 — Spec review, round 2: O14–O17; spec agreed for M1
+- **Context:** Jeff's answers to round 2.
+- **Decision:**
+  - O14: an export is authoritative for the whole business days it covers; re-importing removes rows missing from the newer file (R5.8).
+  - O15: imports can run on Jeff's machine and in a Claude session, through the same `hub import` command. In a session the file goes to the command as it is, unread (R5.9). How the command reaches the database from each place is a stage 5 decision.
+  - O16: imports happen when Jeff needs them; `catalogue` reports coverage rather than a staleness warning (R5.10).
+  - O17: Claude may add an annotation straight away and says what it logged (R8.5).
+  - Spec agreed for M1. Still open: O3 (how refunds appear; M1 import task), O11 (Meta trailing window; M1 Meta ads task), O12 (bulk export; no milestone).
+- **Alternatives:** O14: add/update only. O15: a private upload bucket. O16: weekly with a warning after 8 days. O17: always confirm first.
+- **Who:** Jeff (spec review round 2)
+- **Revisit if:** importing from a session turns out to expose file contents in the transcript.

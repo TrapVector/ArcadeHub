@@ -1,6 +1,6 @@
 # Spec
 
-ArcadeHub. Owner: Jeff. Status: draft in milestone 0. Sections 0–3 agreed 2026-11-29; sections 4–9 in review (open questions in §10).
+ArcadeHub. Owner: Jeff. Status: agreed for M1 on 2026-11-29, after two review rounds. Questions still open are in §10, each with the task or milestone it blocks.
 
 ## 0. Public code, private data
 
@@ -105,6 +105,9 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R5.5** (M2) A webhook replay or duplicate delivery never creates a duplicate sale or booking.
 - **R5.6** Takings are always reported split by source (till, bookings). Any total across sources carries a caveat: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction, so they may appear in both, until the investigation in O4 settles how to detect them.
 - **R5.7** Refunds and cancellations are imported from the exports (O3). Totals are net of them. A refund reduces takings on the refund's own business date, not the original sale's; the original sale date is kept, so the other view is possible.
+- **R5.8** An export file is authoritative for the whole business days it covers. Re-importing replaces those days: rows missing from the newer file (for example voided sales) are removed, and the import reports how many. A file whose first or last day looks partial is rejected unless the import is told to trim it.
+- **R5.9** An import can run on Jeff's machine or in a Claude session, through the same `hub import` command. In a session, the file is passed to the command as it is: the session doesn't open, read, print or summarize its contents, and never commits it. Export files are git-ignored everywhere outside `tests/fixtures/`, where only synthetic files live.
+- **R5.10** Imports are run when Jeff needs them, not on a schedule. `catalogue` shows each import source's last import date and the latest business date it covers, and answers that reach past that date say the takings aren't in yet.
 
 ### 4.6 Calendar
 
@@ -130,6 +133,7 @@ Two narrow write tools let Claude record business context as Jeff mentions it. T
 - **R8.2** `set_school_period` inserts into the `school_periods` table only (date range, period, source note, created_at), through a role that can insert there and nowhere else. Claude enters periods from Hertfordshire County Council's published term dates, and Jeff confirms them in the conversation before the call.
 - **R8.3** Both tables are append-only. A correction is a new entry that supersedes the old one for its dates (latest wins). Nothing is updated or deleted, so history shows what changed and when.
 - **R8.4** Notes are free text and are treated as untrusted text when read back (R7.6). They must not contain personal data; tool descriptions say so.
+- **R8.5** Claude may call `add_annotation` as soon as Jeff states a fact, and then tells him in the same reply what it logged. `set_school_period` needs Jeff's confirmation first (R8.2).
 
 ### 4.9 Privacy
 
@@ -157,7 +161,7 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 | Command | Purpose |
 | :- | :- |
-| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.4). Prints rows imported, rows replaced and date range; never prints figures. |
+| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.10). Prints rows imported, replaced and removed, and the date range; never prints figures. |
 | `hub sync <source>` | Incremental run for one source (R1.2). |
 | `hub backfill <source> <from> <to>` | Backfill, chunked (R1.4). |
 | `hub rebuild <source> <from> <to>` | Re-derive facts from stored raw payloads (R1.5). |
@@ -235,7 +239,7 @@ Numbered for good (O1, O2, …); numbers are never reused. Resolved questions ar
 
 - ~~**O1. Business day.**~~ Resolved 2026-11-29: the arcade sometimes trades after midnight at late events. Takings use a 04:00 cut-off (R2.5).
 - ~~**O2. VAT and the "net" columns.**~~ Resolved 2026-11-29 for M1: net revenue is taken as ex-VAT (R3.4). Confirming it against the exports is part of the M1 import task.
-- **O3. Refunds and cancellations.** Jeff (2026-11-29): they appear in the export data. Still open: exactly how they appear (negative rows, status column), found from real exports in the M1 import task. See also O13. Blocks: M1 import task.
+- **O3. Refunds and cancellations.** Jeff (2026-11-29): they appear in the export data. Still open: exactly how they appear (negative rows, status column), found from real exports in the M1 import task. Blocks: the M1 import task (on its Ask first list).
 - ~~**O4. Double counting.**~~ Resolved 2026-11-29 for M1: in-person Beyonk bookings are sometimes paid through the till as a custom MISC transaction. Staff are meant to write "Party" in a free-text field, but don't always, so it can't be relied on. Interim rule R5.6. How the booking appears in Beyonk is unknown: the M1 import task investigates on a sample period and proposes a detection rule (new question if needed).
 - ~~**O5. Row identity.**~~ Resolved 2026-11-29: Jeff believes each export has a unique ID column. The exact columns are recorded from real exports in the M1 import task, as a CSV contract doc (DRAFT until Jeff approves). Real rows never go in the repo.
 - ~~**O6. Daily sync time.**~~ Resolved 2026-11-29: 05:00 Europe/London (§5.3).
@@ -243,6 +247,10 @@ Numbered for good (O1, O2, …); numbers are never reused. Resolved questions ar
 - ~~**O8. Content history.**~~ Resolved 2026-11-29: daily snapshots for 28 days after publishing, then latest only (R4.5).
 - ~~**O9. Instagram stories.**~~ Resolved 2026-11-29: Jeff posts stories (often mirroring posts). Research (web search; Meta's developer site wasn't reachable from the M0 session) found API story insights last 24 hours only, so capture by webhook plus 4-hourly polling, in M1 (R4.6).
 - ~~**O10. School terms source.**~~ Resolved 2026-11-29: Claude maintains them through a narrow write tool, not a committed file (R8.2). `add_annotation` moves to M1 with it (§4.8).
-- **O11. Default trailing window.** Is 28 days right for Meta, or should it match the ad account's attribution setting? Blocks: M1 (can be decided in the Meta task).
+- **O11. Default trailing window.** Is 28 days right for Meta, or should it match the ad account's attribution setting? Blocks: the M1 Meta ads task (on its Ask first list).
 - **O12. Bulk export tool (D11).** Deferred until a real need appears. Blocks: none yet.
 - ~~**O13. Refund dating.**~~ Resolved 2026-11-29: a refund reduces takings on the refund's own date; the original sale date is kept too (R5.7).
+- ~~**O14. Overlapping imports.**~~ Resolved 2026-11-29: the newer file wins for the whole days it covers (R5.8).
+- ~~**O15. Where imports run.**~~ Resolved 2026-11-29: both on Jeff's machine and in a Claude session, through the same command; a session passes the file without reading it (R5.9). How the command reaches the database from each place is settled in stage 5.
+- ~~**O16. Import cadence.**~~ Resolved 2026-11-29: when Jeff needs it; `catalogue` shows coverage instead of a staleness warning (R5.10).
+- ~~**O17. Annotation confirmation.**~~ Resolved 2026-11-29: add, then say what was logged (R8.5).
