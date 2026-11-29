@@ -7,6 +7,7 @@ after `# fresh:`.
 from collections.abc import Iterable, Sequence
 
 from arcadehub.catalogue.caveats import (
+    ALL,
     FIXED_CAVEATS,
     Caveat,
     account_time_zone,
@@ -74,7 +75,10 @@ def query_context(
     used = set(views_used)
     wanted = {source for v in used for source in VIEWS_BY_NAME[v].sources}
     fresh = [s.freshness for s in statuses if s.source in wanted]
-    return fresh, for_views(all_caveats(statuses, zones), used)
+    # Caveats scoped "all" apply to any data a source wrote; v_sources, v_sync_runs and the
+    # context views carry none of it.
+    scopes = used | ({ALL} if wanted else set())
+    return fresh, for_views(all_caveats(statuses, zones), scopes)
 
 
 def _notes(status: SourceStatus) -> str:

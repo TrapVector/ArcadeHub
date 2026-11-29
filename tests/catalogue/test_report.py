@@ -157,4 +157,18 @@ def test_a_query_context_result_parses() -> None:
     fresh, caveats = query_context({"v_marketing_daily"}, STATUSES, ZONES)
     parsed = parse_result(format_result(["n"], [[1]], fresh=fresh, caveats=caveats))
     assert parsed.fresh == "meta_ads=2026-11-29T05:04:11Z"
-    assert parsed.caveats == ["meta_ads conversions for the last 28 days may still change."]
+    assert parsed.caveats == [
+        "Null means the platform didn't give the metric, not zero. "
+        "Metrics named in below_threshold were withheld by Meta for small counts.",
+        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp is inc-VAT; "
+        "conversion_value_gbp is as reported. "
+        "Say so before adding or comparing net and gross figures.",
+        "meta_ads conversions for the last 28 days may still change.",
+    ]
+
+
+def test_r7_5_caveats_scoped_all_reach_every_query_over_source_data() -> None:
+    all_scoped = [c.text for c in FIXED_CAVEATS if c.scope == "all"]
+    for view in ("v_takings", "v_content", "v_calendar", "v_accounts"):
+        _, caveats = query_context({view}, STATUSES, ZONES)
+        assert all(text in caveats for text in all_scoped), view
