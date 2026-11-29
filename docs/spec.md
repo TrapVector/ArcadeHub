@@ -92,6 +92,9 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R4.2** Platform metric names are mapped to ArcadeHub's names through a versioned mapping. For example, Meta renamed Impressions to Views (Nov 2025) and Reach to Viewers (Jun 2026). Only current platform metrics are requested.
 - **R4.3** A metric a platform doesn't provide for a row is stored as null, never zero.
 - **R4.4** Known gaps are recorded as caveats that `catalogue` reports. Examples: Instagram metrics unavailable under 100 followers, no insights for media inside albums, conversions in the last N days may still change.
+- **R4.5** Posts and reels get a daily metrics snapshot for their first 28 days after publishing, then only the latest metrics are kept up to date. Snapshots are never overwritten.
+- **R4.6** Instagram stories: the API serves a story's insights for 24 hours only, and they can't be recovered later (verify against Meta's docs at build time). So stories are captured two ways: the `story_insights` webhook delivers final numbers at expiry, and a poll every 4 hours snapshots live stories as a backup. The webhook's numbers win when both exist. A story captured only by polling is marked as possibly short of final.
+- **R4.7** Values Meta withholds for small counts (under 5, returned as an error or −1) are stored as null with a `below_threshold` flag, never as −1 or zero.
 
 ### 4.5 Takings and bookings
 
@@ -101,17 +104,17 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R5.4** An import that contains invalid rows imports nothing, and lists the row numbers and reasons. It never reports a real value; it gives the row number and the column.
 - **R5.5** (M2) A webhook replay or duplicate delivery never creates a duplicate sale or booking.
 - **R5.6** Takings are always reported split by source (till, bookings). Any total across sources carries a caveat: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction, so they may appear in both, until the investigation in O4 settles how to detect them.
-- **R5.7** Refunds and cancellations are imported from the exports (O3). Totals are net of them.
+- **R5.7** Refunds and cancellations are imported from the exports (O3). Totals are net of them. A refund reduces takings on the refund's own business date, not the original sale's; the original sale date is kept, so the other view is possible.
 
 ### 4.6 Calendar
 
-- **R6.1** `dim_calendar` has one row per date, with day of week, England and Wales bank holiday flag and name, and Hertfordshire school period (`term`, `half_term`, `holiday`).
+- **R6.1** `dim_calendar` has one row per date, with day of week, England and Wales bank holiday flag and name, and Hertfordshire school period (`term`, `half_term`, `holiday`, `inset`). School periods come from the `school_periods` table (R8.2); bank holidays from GOV.UK's published list.
 - **R6.2** Every date that has a fact has a calendar row. A date with no school-period data is marked `unknown`, never assumed to be term.
 
 ### 4.7 MCP server
 
 - **R7.1** Every request without the correct bearer token gets HTTP 401 before any tool runs. The token is compared in constant time.
-- **R7.2** The server connects to the database with a role that can only `SELECT` from `v_*` views, with a statement timeout. The only exception is R8.1.
+- **R7.2** The server connects to the database with a role that can only `SELECT` from `v_*` views, with a statement timeout. The only exceptions are the two write tools in §4.8.
 - **R7.3** Results are compact CSV text, with a header line giving the row count, a `truncated` flag and a freshness line (the last successful sync for each source used).
 - **R7.4** Results are capped at 200 rows by default. A result over the cap says it was truncated and how many rows there were. It is never silently cut.
 - **R7.5** Every response carries the caveats that apply to the data it used (R2.2, R4.1, R4.4).
@@ -119,9 +122,14 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R7.7** `query` accepts a single read-only statement over `v_*` views. Anything else is rejected with a clear error: writes, DDL, multiple statements, or other schemas or tables.
 - **R7.8** No tool writes to any ad platform or source system, ever.
 
-### 4.8 Annotations (M3)
+### 4.8 Context write tools
 
-- **R8.1** `add_annotation` is the only write tool. It inserts into the `annotations` table only (date range, note, created_at) through a role that can write nothing else. It can't update or delete.
+Two narrow write tools let Claude record business context as Jeff mentions it. They are the only writes the MCP server can make.
+
+- **R8.1** `add_annotation` inserts into the `annotations` table only (date range, note, created_at), through a database role that can insert there and nowhere else.
+- **R8.2** `set_school_period` inserts into the `school_periods` table only (date range, period, source note, created_at), through a role that can insert there and nowhere else. Claude enters periods from Hertfordshire County Council's published term dates, and Jeff confirms them in the conversation before the call.
+- **R8.3** Both tables are append-only. A correction is a new entry that supersedes the old one for its dates (latest wins). Nothing is updated or deleted, so history shows what changed and when.
+- **R8.4** Notes are free text and are treated as untrusted text when read back (R7.6). They must not contain personal data; tool descriptions say so.
 
 ### 4.9 Privacy
 
@@ -140,7 +148,8 @@ Tool names, descriptions and outputs are part of the contract. They are written 
 | `metrics(measures[], dimensions[], date_from, date_to, grain, filters)` | M1 | The everyday path. Server-side aggregation, with platform unioning, money and reach rules applied by construction. |
 | `query(sql, max_rows)` | M1 | Read-only SQL over `v_*` views, for questions nobody anticipated. |
 | `content(platform, date_from, date_to, sort_by, limit)` | M1 | Top and bottom posts, reels and stories with their metrics and captions (captions marked untrusted). |
-| `add_annotation(date_from, date_to, note)` | M3 | Logs business context such as events, price changes or new machines. |
+| `add_annotation(date_from, date_to, note)` | M1 | Logs business context such as events, price changes or new machines (R8.1). |
+| `set_school_period(date_from, date_to, period, source_note)` | M1 | Records Hertfordshire school periods, including changes such as inset or snow days (R8.2). |
 
 ### 5.2 Command line (Jeff's interface, and the jobs')
 
@@ -158,9 +167,9 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 Cloud Scheduler triggers one `hub sync <source>` job per API source, daily at 05:00 Europe/London. Each is its own job execution, so one failure doesn't block the others (R1.6).
 
-### 5.4 Webhooks (M2)
+### 5.4 Webhooks
 
-`POST` endpoints on the same service for Beyonk and Good Till. They verify signatures where the platform signs them, and are idempotent (R5.5).
+`POST` endpoints on the same service. In M1: Meta's `story_insights` webhook (R4.6), verified with the app secret signature. In M2: Beyonk and Good Till. They verify signatures where the platform signs them, and are idempotent (R5.5).
 
 ## 6. Data and state
 
@@ -175,7 +184,7 @@ Stored in Postgres (Neon), in one database:
 | `fact_content` / `dim_content` | One row per post, reel or story: metrics as of the last pull with `captured_at`; type, published_at, permalink, caption. |
 | `fact_takings` | One row per till sale or booking: `sold_at`, `session_at` (bookings), net and gross amounts, source transaction ID. |
 | `dim_calendar` | R6.1. |
-| `annotations` | M3, R8.1. |
+| `annotations`, `school_periods` | Append-only context (§4.8). |
 | `sync_log` | R1.6. |
 | `v_*` | Curated views, the only thing Claude can read. |
 
@@ -212,7 +221,7 @@ Stored in Postgres (Neon), in one database:
 | Good Till API and webhooks, Beyonk webhooks | M2 |
 | Google Ads, ChatGPT Ads | M2 |
 | Reddit Ads | M3 |
-| `add_annotation`, companion Claude skill, showcase README | M3 |
+| Companion Claude skill, showcase README | M3 |
 | Bulk export tool (D11) | Deferred until a real need appears |
 | OAuth for the connector | Only if someone other than Jeff needs access |
 | Dashboards, ad-platform writes, sharing with franchisees, customer-level data | Not planned |
@@ -229,9 +238,9 @@ Numbered for good (O1, O2, …); numbers are never reused. Resolved questions ar
 - ~~**O5. Row identity.**~~ Resolved 2026-11-29: Jeff believes each export has a unique ID column. The exact columns are recorded from real exports in the M1 import task, as a CSV contract doc (DRAFT until Jeff approves). Real rows never go in the repo.
 - ~~**O6. Daily sync time.**~~ Resolved 2026-11-29: 05:00 Europe/London (§5.3).
 - ~~**O7. Meta assets.**~~ Resolved 2026-11-29: one Facebook Page, one Instagram account, one ad account. The schema still keys by account (§6).
-- **O8. Content history.** For posts, keep only the latest metrics, or a daily snapshot for each post's first few weeks (shows how a post grew)? Recommendation: daily snapshots for 28 days after publishing, then latest only. Blocks: M1.
-- **O9. Instagram stories.** Story insights are only available for a short time after posting (*check at build time*). Do you post stories, and do you want their metrics? Capturing them needs a job that runs several times a day. Blocks: M1.
-- **O10. School terms source.** Hertfordshire term dates: should you maintain the file (owned content), or Claude from the county's published dates, with you checking? Bank holidays would come from GOV.UK's published list. Blocks: M1.
+- ~~**O8. Content history.**~~ Resolved 2026-11-29: daily snapshots for 28 days after publishing, then latest only (R4.5).
+- ~~**O9. Instagram stories.**~~ Resolved 2026-11-29: Jeff posts stories (often mirroring posts). Research (web search; Meta's developer site wasn't reachable from the M0 session) found API story insights last 24 hours only, so capture by webhook plus 4-hourly polling, in M1 (R4.6).
+- ~~**O10. School terms source.**~~ Resolved 2026-11-29: Claude maintains them through a narrow write tool, not a committed file (R8.2). `add_annotation` moves to M1 with it (§4.8).
 - **O11. Default trailing window.** Is 28 days right for Meta, or should it match the ad account's attribution setting? Blocks: M1 (can be decided in the Meta task).
 - **O12. Bulk export tool (D11).** Deferred until a real need appears. Blocks: none yet.
-- **O13. Refund dating.** When a sale is refunded on a later day, does the refund reduce takings on the refund's date or on the original sale's date? Recommendation: the refund's date (matches cash in the till, and the past doesn't change), with the original date kept so either view is possible. Blocks: M1 import task.
+- ~~**O13. Refund dating.**~~ Resolved 2026-11-29: a refund reduces takings on the refund's own date; the original sale date is kept too (R5.7).

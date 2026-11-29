@@ -88,3 +88,14 @@ Format:
 - **Alternatives:** O1: calendar date only (doesn't fit late events). O6: just after close; twice a day.
 - **Who:** Jeff (spec review round 1); rule wording: Claude
 - **Revisit if:** the O4 investigation finds a reliable way to match MISC till sales to bookings.
+
+## 2026-11-29 — Spec review, round 1 (part 2): O8–O10, O13, write tools
+- **Context:** Jeff's answers; for O9, Claude researched current Instagram story insight availability (web search only: `developers.facebook.com` isn't reachable from the M0 session, so this is to verify at build time).
+- **Decision:**
+  - O8: post and reel metrics snapshotted daily for 28 days after publishing, then latest only (R4.5).
+  - O9: API story insights last 24 hours and can't be recovered later. Capture by `story_insights` webhook plus a 4-hourly poll as backup, in M1 (R4.6). Small withheld values stored as null with a flag (R4.7).
+  - O10 and D9: school periods and annotations are both entered through narrow MCP write tools (`set_school_period`, `add_annotation`), both in M1, append-only with latest-wins corrections (§4.8). School dates are not committed to the repo. `add_annotation` moves from M3 to M1.
+  - O13: refunds reduce takings on the refund's own date (R5.7).
+- **Alternatives:** O9: polling only; webhook in M2 (loses story history until then); skip stories. Write tools: annotations in M3; full edit and delete.
+- **Who:** Jeff (spec review round 1); rule wording and the `below_threshold` flag: Claude
+- **Revisit if:** Meta's docs, read at build time, contradict the 24-hour story window or the webhook's availability.
