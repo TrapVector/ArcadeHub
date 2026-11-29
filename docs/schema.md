@@ -18,7 +18,7 @@ Producers: `hub migrate` (creates everything), the sync job and `/import` (inges
 
 - **`unit_id`**: the arcade site, on every table. Today there's one row in `dim_unit`.
 - **`source`**: one platform feed (spec §4 Terms), a key into `dim_source`. M1 sources: `bank_holidays`, `meta_page`, `instagram`, `meta_content`, `instagram_stories`, `meta_ads`, `beyonk`, `sumup`.
-- **`platform`**: what a person calls the place the data came from. Marketing: `meta` (later `google`, `chatgpt`, `reddit`). Organic and content: `facebook`, `instagram`. Takings: `till` (SumUp) and `bookings` (Beyonk). Views show `platform`; tables store `source`, and `dim_source` maps one to the other.
+- **`platform`**: what a person calls the place the data came from. Marketing: `meta` (later `google`, `chatgpt`, `reddit`). Organic and content: `facebook`, `instagram` (`meta_content` covers both, so its own platform is `meta`, and each item says which). Takings: `till` (SumUp) and `bookings` (Beyonk). Bank holidays: `gov_uk`. Views show `platform`; tables store `source`, and `dim_source` maps one to the other.
 - **Business date** (`date`, `business_date`): a date in Europe/London (R2.1). Marketing and organic rows use the platform's own calendar day. Takings use the 04:00 cut-off (R2.5).
 - **Timestamps** are `timestamptz`, stored and shown in UTC (R2.1), and end in `_at`.
 - **Money** is `numeric`, never a float (R3.1), GBP only (R3.3), and every money column ends in `_gbp`. Its definition says net or gross of VAT (R3.2). Ad-platform money has 6 decimal places (Google reports micros); takings have 2.
@@ -143,16 +143,39 @@ Grain: one row per unit, source, account, date, campaign, ad group and ad. Uniqu
 | `below_threshold` | text[] | no | Names of metrics withheld for small counts (R4.7). `{}` when none. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
-### `dim_campaign`, `dim_ad_group`, `dim_ad`
-Grain: one row per campaign, ad group or ad, with its latest name. Each keyed by `source`, `account_id` and its own ID.
+### `dim_campaign`
+Grain: one row per campaign, with its latest name. Primary key: `source`, `account_id`, `campaign_id`.
 
 | Column | Type | Null | Meaning |
 | :- | :- | :- | :- |
 | `unit_id`, `source`, `account_id` | text | no | |
-| `campaign_id` / `ad_group_id` / `ad_id` | text | no | The platform's ID. |
-| `campaign_id` (on `dim_ad_group`), `ad_group_id` (on `dim_ad`) | text | no | The parent. |
+| `campaign_id` | text | no | The platform's ID. |
 | `name` | text | yes | **U** Latest name on the platform. |
 | `status` | text | yes | Latest delivery status as the platform words it, for example `ACTIVE`, `PAUSED`. |
+| `updated_at` | timestamptz | no | |
+
+### `dim_ad_group`
+Grain: one row per ad group (Meta: ad set), with its latest name. Primary key: `source`, `account_id`, `ad_group_id`.
+
+| Column | Type | Null | Meaning |
+| :- | :- | :- | :- |
+| `unit_id`, `source`, `account_id` | text | no | |
+| `ad_group_id` | text | no | The platform's ID. |
+| `campaign_id` | text | no | Its campaign. |
+| `name` | text | yes | **U** Latest name on the platform. |
+| `status` | text | yes | As on `dim_campaign`. |
+| `updated_at` | timestamptz | no | |
+
+### `dim_ad`
+Grain: one row per ad, with its latest name. Primary key: `source`, `account_id`, `ad_id`.
+
+| Column | Type | Null | Meaning |
+| :- | :- | :- | :- |
+| `unit_id`, `source`, `account_id` | text | no | |
+| `ad_id` | text | no | The platform's ID. |
+| `ad_group_id` | text | no | Its ad group. |
+| `name` | text | yes | **U** Latest name on the platform. |
+| `status` | text | yes | As on `dim_campaign`. |
 | `updated_at` | timestamptz | no | |
 
 ### `fact_reach_period`
@@ -228,8 +251,10 @@ Grain: one row per item per capture. Daily for 28 days after publishing (R4.5); 
 | `capture_method` | text | no | `daily`, `webhook` or `poll`. |
 | `captured_at` | timestamptz | no | |
 | `snapshot_date` | date | no | `captured_at` as a Europe/London date. |
-| `is_final` | boolean | no | True for a story's webhook capture. False for a poll: possibly short of final (R4.6). |
-| the metric columns of `fact_content` | | | Same meanings, as of `captured_at`. |
+| `is_final` | boolean | no | True for a story's webhook capture, false otherwise. A story with only `poll` captures is possibly short of final (R4.6). |
+| `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `profile_visits`, `follows` | bigint | yes | As on `fact_content`, as of `captured_at`. |
+| `metrics_json` | jsonb | no | |
+| `below_threshold` | text[] | no | |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
 Unique on source, content, method and `captured_at`; at most one `daily` row per item per `snapshot_date`, and one `webhook` row per story.
@@ -318,7 +343,7 @@ Each rule gets a passing and a failing test.
 2. `hub migrate` on an empty database applies every file in order; a second run applies nothing; an applied file whose contents changed stops the run before anything is applied.
 3. A fact row for a business date with no `dim_calendar` row is rejected (R6.2).
 4. Every money column is `numeric` and ends in `_gbp` (R3.1, R3.2).
-5. Every table has a `unit_id` column (except `schema_migrations`).
+5. Every table has a `unit_id` column (except `schema_migrations` and `dim_source`, which aren't per site).
 6. `school_period`, `kind`, `capture_method`, `status`, `run_kind`, `level` and `content_type` only take the values listed.
 7. The read role can select every `v_*` view and no table, and can't insert, update, delete or create anything.
 8. The context role can insert into `annotations` and `school_periods` and nowhere else, and can't update or delete either.
