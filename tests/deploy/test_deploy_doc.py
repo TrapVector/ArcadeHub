@@ -1,0 +1,86 @@
+"""docs/deploy.md agrees with the workflow, the secrets adapter and the Neon script.
+
+Jeff runs the doc by hand, so a name that drifts between them fails only in production.
+"""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DOC = (ROOT / "docs/deploy.md").read_text()
+WORKFLOW = (ROOT / ".github/workflows/deploy.yml").read_text()
+
+
+def test_github_secrets_named_in_the_doc_are_the_ones_the_workflow_reads() -> None:
+    used = set(re.findall(r"secrets\.(\w+)", WORKFLOW))
+    assert used == {
+        "GCP_PROJECT_ID",
+        "GCP_WORKLOAD_IDENTITY_PROVIDER",
+        "GCP_DEPLOY_SERVICE_ACCOUNT",
+    }
+    for name in used:
+        assert f'echo "{name} = ' in DOC, name
+
+
+def test_secret_manager_secrets_the_workflow_mounts_are_created_and_granted() -> None:
+    mounted = set(re.findall(r"=([a-z-]+):latest", WORKFLOW))
+    assert mounted == {"db-owner-url", "mcp-token", "db-urls"}
+    for secret in mounted:
+        assert f"gcloud secrets create {secret} " in DOC, secret
+    assert "for s in mcp-token db-urls; do" in DOC
+    assert "add-iam-policy-binding db-owner-url" in DOC
+
+
+def test_service_accounts_the_workflow_uses_are_created() -> None:
+    used = set(re.findall(r"(arcadehub-[a-z]+)@\$PROJECT", WORKFLOW))
+    assert used == {"arcadehub-service", "arcadehub-migrate"}
+    assert "for sa in arcadehub-service arcadehub-migrate arcadehub-deploy; do" in DOC
+
+
+def test_identity_provider_trusts_only_deploy_yml_on_main() -> None:
+    condition = re.search(r'--attribute-condition="([^"]+)"', DOC)
+    assert condition is not None
+    assert condition.group(1) == (
+        "assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' "
+        "&& assertion.ref=='refs/heads/main' && assertion.workflow_ref=="
+        "'TrapVector/ArcadeHub/.github/workflows/deploy.yml@refs/heads/main'"
+    )
+    assert (ROOT / ".github/workflows/deploy.yml").exists()
+    assert "providers/arcadehub-deploy" in DOC
+    assert "workloadIdentityPools/github/attribute.repository_id/$REPO_ID" in DOC
+
+
+def test_repository_region_and_names_match_the_workflow() -> None:
+    assert "REGION: europe-west2" in WORKFLOW
+    assert "REGION=europe-west2" in DOC
+    assert "REPOSITORY: arcadehub" in WORKFLOW
+    assert "gcloud artifacts repositories create arcadehub " in DOC
+
+
+def test_deploy_account_gets_cloud_run_developer_not_admin() -> None:
+    assert "--role=roles/run.developer" in DOC
+    assert "roles/run.admin" not in DOC
+    assert "roles/owner" not in DOC
+    assert "roles/editor" not in DOC
+
+
+def test_public_access_is_turned_on_by_jeff_once_with_the_invoker_check() -> None:
+    assert 'gcloud run services update arcadehub --region="$REGION" --no-invoker-iam-check' in DOC
+    assert "allUsers" not in DOC
+    assert "allow-unauthenticated" not in DOC
+
+
+def test_the_doc_runs_the_neon_script_commands_that_exist() -> None:
+    script = (ROOT / "scripts/neon_logins.py").read_text()
+    for command in re.findall(r"neon_logins\.py (\S+)", DOC):
+        assert f'argv == ["{command}"]' in script, command
+
+
+def test_no_secret_is_shown_by_the_setup_commands() -> None:
+    # Values go from the shell into Secret Manager through pipes; only the token step
+    # for the connector reads one out, on purpose.
+    reads = re.findall(r"gcloud secrets versions access latest --secret=([\w-]+)", DOC)
+    assert reads.count("db-owner-url") == 1  # into ARCADEHUB_DATABASE_URL, not shown
+    assert reads.count("mcp-token") == 1  # pasted into the connector's header
+    assert 'export ARCADEHUB_DATABASE_URL="$(gcloud secrets versions access' in DOC
+    assert "read -rs" in DOC

@@ -399,3 +399,20 @@ Format:
 - **Alternatives:** keeping both ways in.
 - **Who:** Jeff
 - **Revisit if:** the request-header option disappears from Jeff's account.
+
+## 2026-11-29 — Task 5: implementation choices
+- **Context:** Details task 5 leaves open (decide and log).
+- **Decision:**
+  - The server runs FastMCP's stateless HTTP mode: Cloud Run can route one client's requests to different instances, and FastMCP's deployment docs say sessions then fail. The uvicorn access log is off, so a token pasted into a URL is never logged; an end-to-end test captures the server's output.
+  - FastMCP's Host/Origin guard is left at its default (`auto`, which checks only localhost-bound servers). DNS rebinding is a threat to servers on a person's own machine; this one is public and checks a bearer token. Allowing the run.app host explicitly would put the secret URL in config.
+  - Cloud Run's default TCP startup check is used; there's no health route.
+  - Secrets are mounted as `:latest`. Google recommends pinning a version for environment variables; `latest` keeps rotation to one `versions add` plus a restart (`docs/deploy.md`), as agreed in task 3.
+  - The image installs uv with pip at CI's pinned version rather than copying it from `ghcr.io`: the cloud environment can't fetch that registry's blobs, so the build couldn't be tested there.
+  - The image is checked in `make check` by reading the Dockerfile (`tests/deploy/test_container.py`), not by building it: CI has no reason to build twice. The session built and ran it by hand (commit message of the container step).
+  - `sslmode=verify-full` with `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, not `sslrootcert=system`: psycopg's bundled OpenSSL looks for system certificates in its own build paths, and Debian's bundle file is in both Cloud Shell and the image.
+  - The deploy workflow checks out the exact commit `check` passed (`workflow_run.head_sha`), runs one deploy at a time, and the migrate job has no retries (a failed migration needs a person).
+  - The workflow tests read YAML with PyYAML; mypy ignores its missing type hints rather than adding a stubs package.
+  - `scripts/neon_logins.py` is standard library plus `psql`, for Cloud Shell, and is type-checked like the package. Its database tests run against the test Postgres and fail (not skip) without `psql`.
+- **Alternatives:** stateful sessions with a cap of one instance; a `/health` route; pinned secret versions; a `docker build` job in CI; `sslmode=require` without certificate checks.
+- **Who:** Claude (M1 task 5)
+- **Revisit if:** the first real deploy shows a gap (for example `verify-full` failing against Neon); task 6's `/import` or task 9's webhooks need routes outside the bearer check.
