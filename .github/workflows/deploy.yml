@@ -2,8 +2,11 @@ name: deploy
 
 # Deploys main to Google Cloud after `check` passes on it (docs/deploy.md).
 # Public logs (spec §0): no secret, URL or data may appear here. The project ID,
-# identity provider and deploy account are repository secrets, which Actions masks;
-# every gcloud command's output is discarded, because gcloud prints the service URL.
+# identity provider and deploy account are repository secrets, which Actions masks.
+# Every gcloud command's output is discarded, stderr included: gcloud writes its status
+# messages there, among them the service URL and console links naming the project
+# number, which masking doesn't catch. A failing step says only that it failed; the
+# reason is in Cloud Shell (docs/deploy.md, step 8).
 # Nothing here reads or writes data: migrations run inside Google Cloud, as a
 # Cloud Run Job execution, and their output goes to Cloud Logging.
 # tests/deploy/test_deploy_workflow.py guards these rules.
@@ -53,9 +56,9 @@ jobs:
           COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           image="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/arcadehub:$COMMIT"
-          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet >/dev/null 2>&1
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet --no-user-output-enabled >/dev/null 2>&1
           docker build --tag "$image" .
-          docker push --quiet "$image" >/dev/null
+          docker push --quiet "$image" >/dev/null 2>&1
           echo "IMAGE=$image" >> "$GITHUB_ENV"
       - name: Migrate the database
         # The job runs hub migrate as the Neon owner; only its account can read
@@ -68,9 +71,9 @@ jobs:
             --set-secrets "ARCADEHUB_DATABASE_URL=db-owner-url:latest" \
             --command hub --args migrate \
             --tasks 1 --max-retries 0 --task-timeout 10m --cpu 1 --memory 512Mi \
-            --quiet --verbosity error >/dev/null
+            --quiet --no-user-output-enabled >/dev/null 2>&1
           gcloud run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait \
-            --quiet --verbosity error >/dev/null
+            --quiet --no-user-output-enabled >/dev/null 2>&1
       - name: Deploy the service
         # Who may call the service isn't set here: Jeff turned off the invoker IAM
         # check once (docs/deploy.md), and this account can't change it.
@@ -81,4 +84,4 @@ jobs:
             --service-account "arcadehub-service@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_DB_URLS=db-urls:latest" \
             --min-instances 0 --max-instances 2 --cpu 1 --memory 512Mi --cpu-throttling \
-            --quiet --verbosity error >/dev/null
+            --quiet --no-user-output-enabled >/dev/null 2>&1

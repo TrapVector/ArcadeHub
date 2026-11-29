@@ -121,11 +121,15 @@ def test_the_only_echo_writes_to_github_env() -> None:
             assert command.endswith('>> "$GITHUB_ENV"'), command
 
 
-def test_every_gcloud_and_push_discards_its_output() -> None:
-    # gcloud prints the service URL (secret, spec §0) and resource names.
+def test_every_gcloud_and_push_discards_both_output_streams() -> None:
+    # gcloud writes status messages to stderr, among them "Service URL: …" and console
+    # links with the project number (spec §0). Masking catches neither, so both streams
+    # go, and gcloud is told not to write them at all.
     for command in ALL_COMMANDS:
         if command.startswith(("gcloud ", "docker push")):
-            assert ">/dev/null" in command, command
+            assert command.endswith(">/dev/null 2>&1"), command
+        if command.startswith("gcloud "):
+            assert "--no-user-output-enabled" in command.split(), command
 
 
 def test_actions_never_runs_hub_or_touches_data() -> None:
