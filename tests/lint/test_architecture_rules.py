@@ -17,14 +17,16 @@ RUFF = shutil.which("ruff")
 
 
 def banned_names(path: str, code: str) -> list[str]:
-    """Run ruff on `code` as if it lived at `path`; return the TID251 messages."""
+    """Run ruff on `code` as if it lived at `path`; return the TID251 messages.
+
+    Uses the repo's own rule selection (no --select), so these tests also fail if
+    the config stops enabling TID251 where make lint runs.
+    """
     assert RUFF is not None, "ruff not on PATH; run via `uv run`"
     result = subprocess.run(
         [
             RUFF,
             "check",
-            "--select",
-            "TID251",
             "--output-format",
             "json",
             "--stdin-filename",
@@ -38,7 +40,7 @@ def banned_names(path: str, code: str) -> list[str]:
         check=False,
     )
     assert result.returncode in (0, 1), result.stderr
-    return [str(d["message"]) for d in json.loads(result.stdout)]
+    return [str(d["message"]) for d in json.loads(result.stdout) if d["code"] == "TID251"]
 
 
 NOW_CALLS = [
