@@ -37,3 +37,15 @@ Format:
 - **Alternatives:** Full name; British English (Claude's recommendation, to match the existing docs).
 - **Who:** Jeff (milestone 0, stage 0)
 - **Revisit if:** Someone else joins the project, or review time changes a lot.
+
+## 2026-11-29 — Milestone 0, stage 1: vision and goals
+- **Context:** Stage 1. The brief covered what, who, why, success, constraints and non-goals; Jeff confirmed those and answered the gaps. Already decided in the prep doc: D1 working title ArcadeHub; D2 not shared with other franchisees; D4 ads running on Meta, Google and ChatGPT now, Reddit soon.
+- **Decision:**
+  - D8 running cost: stay on free tiers as long as possible. Up to about £10 a month is acceptable, but only for something actually needed, not convenience. Google Cloud budget alert from day one.
+  - D7: Jeff is the only connector user, now and for the foreseeable future.
+  - Optimizing for useful, correct answers first; showcase polish isn't a goal in itself.
+  - D10: customer names and emails are dropped at ingest, before the raw copy is stored. Only counts, amounts and times are kept.
+  - Spec §0 holds the "public code, private data" rule in place of a confidentiality notice, as the brief asked.
+- **Alternatives:** a hard £0 cap; a £25 cap; keeping a hashed customer ID for repeat-customer analysis (pseudonymized data is still personal data).
+- **Who:** Jeff (milestone 0, stage 1); spec §0 structure: Claude
+- **Revisit if:** repeat-customer analysis becomes a real need; a cost that's genuinely needed would push past about £10 a month.
