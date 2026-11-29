@@ -16,6 +16,7 @@ Milestone 1 ("Ask it about Meta and takings"): see `docs/plan.md`. Not deployed 
 - `docs/roadmap.md` and `docs/plan.md`: milestones and the current plan
 - `docs/workflow.md`: how work is run and reviewed
 - `docs/before-you-start.md`: accounts, environment and secrets
+- `docs/deploy.md`: how it runs on Google Cloud, and the one-off setup
 - `docs/decisions.md`: decisions log
 - `docs/contract-template.md`: template for new contract docs
 - `setup/`: guides for people (cloud environment, starting sessions; local setup arrives in M1 task 6)
