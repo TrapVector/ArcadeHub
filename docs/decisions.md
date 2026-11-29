@@ -311,3 +311,16 @@ Format:
 - **Alternatives:** an empty `# fresh:` line; an empty 401 body; `ping` with no database check; a Secret Manager REST client called at startup.
 - **Who:** Jeff (all four); Claude (drafts and recommendations)
 - **Revisit if:** tokens need rotating without a restart (then add a Secret Manager adapter behind the same interface).
+
+## 2026-11-29 — Task 3: implementation choices
+- **Context:** Details task 3 leaves open (decide and log).
+- **Decision:**
+  - Auth is plain ASGI middleware in front of the whole FastMCP app (`server/auth.py`), not FastMCP's `StaticTokenVerifier`, which its docs mark as development-only and which looks tokens up in a dict (not constant time). Tokens are compared with `hmac.compare_digest` over SHA-256 digests, so the token's length doesn't leak either. Exactly one `Authorization` header is accepted; the scheme is case-insensitive.
+  - The server reads two secrets through the adapter: `ARCADEHUB_MCP_TOKEN` and `ARCADEHUB_READER_DATABASE_URL` (the MCP read role's login). It refuses to start, naming the variable, if either is unset.
+  - FastMCP runs with `mask_error_details=True`, so an unexpected exception reaches Claude as a bare error, never its text. Contract errors are raised as FastMCP `ToolError` carrying `ToolCallError.line`, which FastMCP passes through unchanged.
+  - The contract version goes in the MCP server info's `version` field as `arcadehub-tools/DRAFT`; the name stays `ArcadeHub`.
+  - Result format details: timestamps are written to the second (`2026-11-29T05:04:11Z`); money columns are named by the caller and rounded half up to two places; floats are refused (R3.1); CSV lines end in `\n` (as the contract's example), not RFC 4180's CRLF; a quoted cell can hold a line break, so `rows` counts CSV records, not lines. The `untrusted` line lists columns in result order.
+  - The e2e test runs the server as a subprocess against the migrated test database, logging in as a throwaway login role in `arcadehub_reader` (as task 5 will create in Neon), and a second server pointed at a port nobody listens on for `unavailable`.
+- **Alternatives:** `StaticTokenVerifier` or a FastMCP auth provider; a Starlette app mounting FastMCP (needs lifespan wiring; not needed until webhooks arrive); CRLF line endings; microsecond timestamps.
+- **Who:** Claude (M1 task 3)
+- **Revisit if:** webhooks (task 8) share the service: they need paths outside the bearer check, so the middleware moves to wrap only `/mcp`.

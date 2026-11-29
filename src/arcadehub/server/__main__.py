@@ -1,17 +1,39 @@
-"""Run the MCP server over Streamable HTTP: python -m arcadehub.server --port N."""
+"""Run the MCP server over Streamable HTTP: python -m arcadehub.server --port N.
+
+Reads ARCADEHUB_MCP_TOKEN and ARCADEHUB_READER_DATABASE_URL (adapters/secrets.py).
+"""
 
 import argparse
+import sys
 
-from arcadehub.server.app import mcp
+from arcadehub.adapters.secrets import EnvSecrets, MissingSecretError, Secret
+from arcadehub.clock import SystemClock
+from arcadehub.server.app import MCP_PATH, build_server, http_middleware
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m arcadehub.server")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    mcp.run(transport="http", host=args.host, port=args.port, path="/mcp")
+    secrets = EnvSecrets()
+    try:
+        middleware = http_middleware(secrets)
+        reader_url = secrets.get(Secret.READER_DATABASE_URL)
+    except MissingSecretError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    mcp = build_server(reader_database_url=reader_url, clock=SystemClock())
+    mcp.run(
+        transport="http",
+        host=args.host,
+        port=args.port,
+        path=MCP_PATH,
+        middleware=middleware,
+        show_banner=False,
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
