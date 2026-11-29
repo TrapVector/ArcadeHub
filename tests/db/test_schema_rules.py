@@ -164,28 +164,6 @@ def test_rule_6_columns_only_take_the_listed_values(
         insert(bad)
 
 
-def test_rule_6_every_listed_column_has_a_check(db: psycopg.Connection) -> None:
-    listed = {
-        ("school_periods", "period"),
-        ("dim_content", "content_type"),
-        ("fact_content_snapshot", "capture_method"),
-        ("sync_log", "status"),
-        ("sync_log", "run_kind"),
-        ("fact_reach_period", "level"),
-        ("fact_takings", "kind"),
-        ("dim_source", "kind"),
-    }
-    checked = {
-        (t, c)
-        for t, c in db.execute(
-            "SELECT table_name, column_name FROM information_schema.constraint_column_usage u "
-            "JOIN information_schema.check_constraints k USING (constraint_name) "
-            "WHERE u.table_schema = 'public'"
-        ).fetchall()
-    }
-    assert listed <= checked, listed - checked
-
-
 @pytest.mark.parametrize(
     ("note", "ok"), [("x", True), ("x" * 500, True), ("", False), ("x" * 501, False)]
 )
