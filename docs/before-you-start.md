@@ -31,7 +31,7 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 - [ ] **Before task 5 — budget alert.** Billing → Budgets & alerts → create a budget for the project of £10 a month, with alerts at 50% and 100% to your email. *Check:* the budget lists the project.
 - [ ] **Before task 5 — Neon account and project.** Sign up at neon.com (free, no card), create a project in AWS Europe (London), Postgres at its default major version. Task 5 tells you which connection strings to copy into Secret Manager. *Check:* the project's dashboard opens.
 - [ ] **Before task 5 — run the setup commands task 5 gives you.** Task 5 writes `docs/deploy.md` with the exact `gcloud` commands (enable APIs, create the service account, Workload Identity Federation for GitHub Actions, create the secrets) and you run them in Cloud Shell. Claude can't run them: it has no access to your Google account. *Check:* the commands' check steps in `docs/deploy.md`.
-- [ ] **Before task 5 ends — add the connector in Claude.** claude.ai → Settings → Connectors → Add custom connector: the service URL ending `/mcp`, with the bearer token from Secret Manager as an `Authorization` header. Task 5's final message gives exact steps. Custom connectors need a paid Claude plan. *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns a result.
+- [ ] **Before task 5 ends — add the connector in Claude.** claude.ai → Settings → Connectors → Add custom connector: the service URL followed by `/mcp/` and the token from Secret Manager. The dialog on Jeff's account offers only a name and URL, so the token goes in the URL (`docs/decisions.md`, 2026-11-29, task 5). Task 5's final message gives exact steps. Custom connectors need a paid Claude plan. *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns a result.
 - [ ] **Before task 6 — exports to hand.** One recent Beyonk export and one SumUp export covering the same week, kept on your machine (never in the repo). The session asks you to read out the column headers only, then you run, or let the session run, the first import.
 - [ ] **Before task 6 — import token for sessions** (only if you want Claude sessions to run imports). The session asks for it through the environment's credential form, for the service's host; the network proxy injects it, and the session never sees it. Locally, it goes in a git-ignored `.env`.
 - [ ] **Before task 7 — GitHub token for failure issues.** github.com → Settings → Developer settings → Fine-grained tokens: repository access to this repo only, permission Issues: read and write, nothing else. Store it in Secret Manager under the name task 7 gives. *Check:* the secret exists; task 7's test issue appears.
@@ -46,18 +46,19 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 
 ## Secrets
 
-All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped so the free allowance (6 active versions) covers M1. Never in the repo, an issue, a PR or a chat.
+All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped to stay close to the free allowance (6 active versions); the seventh, `db-owner-url`, costs about $0.06 a month (Secret Manager pricing, read 2026-11-29). Never in the repo, an issue, a PR or a chat.
 
 | Secret | What | Needed from | Who can see it |
 | :- | :- | :- | :- |
-| `db-urls` | Neon connection strings for the three roles (ingest, MCP read, context writes), as one JSON value | Task 5 | The service and job's service account; Jeff |
-| `mcp-token` | Bearer token for the Claude connector | Task 5 | The service; Jeff (pastes it into Claude's connector settings) |
+| `db-urls` | Neon connection strings for the three logins (`reader`, `context`, `ingest`), as one JSON value | Task 5 | The service's and (from task 7) the sync job's service accounts; Jeff |
+| `db-owner-url` | Neon owner's direct connection string, for migrations | Task 5 | The migrate job's service account only; Jeff |
+| `mcp-token` | Token for the Claude connector, the last part of the connector URL (`/mcp/<token>`) | Task 5 | The service; Jeff (pastes the URL into Claude's connector settings) |
 | `import-token` | Token for `/import` | Task 6 | The service; Jeff's local `.env`; the cloud environment's credential store if sessions import |
 | `github-issues-token` | Fine-grained token, Issues only, this repo | Task 7 | The job's service account |
 | `meta-token` | System user token | Task 8 | The job's service account |
 | `meta-app-secret` | App secret, for webhook signatures | Task 9 | The service |
 
-GitHub Actions holds no secret values: it authenticates to Google Cloud by Workload Identity Federation. The project ID and the identity provider name are repository **variables** (not secret; they're useless without the trust Jeff sets up).
+GitHub Actions holds no secret values: it authenticates to Google Cloud by Workload Identity Federation. The project ID, the identity provider name and the deploy service account's email are repository **secrets**, not variables: they contain or lead to the project number, which is part of the service's URL, and the URL is secret (spec §0). Actions masks secrets in its logs.
 
 ## Devices for testing
 

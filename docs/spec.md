@@ -8,7 +8,7 @@ The code and docs are public on purpose: the repo is a showcase of building with
 
 - No real figures, exports, API responses, account IDs, Page or ad-account names, or credentials ever go in the repo, its issues, its PRs, commit messages, review comments or CI logs.
 - Test fixtures are synthetic: shaped like real responses, never recorded from them.
-- The MCP server's URL and bearer token are secrets. Anyone can read how the endpoint works, so the token is the only lock.
+- The MCP server's URL and token are secrets. Anyone can read how the endpoint works, so the token is the only lock.
 
 ## 1. Overview
 
@@ -118,7 +118,7 @@ Known from the brief, as a starting point for the contract docs: in the Beyonk e
 
 ### 4.7 MCP server
 
-- **R7.1** Every request to the MCP endpoint without the correct bearer token gets HTTP 401 before any tool runs. The token is compared in constant time. Webhook endpoints (§5.4) can't carry the token, so instead every webhook request with a missing or invalid platform signature gets HTTP 401 before its body is processed.
+- **R7.1** Every request to the MCP endpoint without the correct token gets HTTP 401 before any tool runs. The token comes either as the last part of the connector's URL path (`/mcp/<token>`) or as a bearer token in the `Authorization` header. It is compared in constant time. Request logs never record it (R9.2). Webhook endpoints (§5.4) can't carry the token, so instead every webhook request with a missing or invalid platform signature gets HTTP 401 before its body is processed.
 - **R7.2** The server connects to the database with a role that can only `SELECT` from `v_*` views, with a statement timeout. The only exceptions are the two write tools in §4.8.
 - **R7.3** Results are compact CSV text, with a header line giving the row count, a `truncated` flag and a freshness line (the last successful sync for each source used).
 - **R7.4** Results are capped at 200 rows by default. A result over the cap says it was truncated and how many rows there were. It is never silently cut.
@@ -229,7 +229,7 @@ Stored in Postgres (Neon), in one database:
 
 ## 8. Non-functional requirements
 
-- **Security:** bearer-token auth on every MCP request (R7.1). Source credentials live in Google Secret Manager. The connector URL and token are treated as secrets (§0). Secret scanning runs in the check command and CI.
+- **Security:** token auth on every MCP request (R7.1). Source credentials live in Google Secret Manager. The connector URL and token are treated as secrets (§0). Secret scanning runs in the check command and CI.
 - **Privacy:** §0, R9.1, R9.2. Logs stay private in Cloud Logging. Ingest never runs in public CI.
 - **Performance:** warm tool calls answer within a few seconds for a year of data. Default result cap of 200 rows keeps Claude's context small.
 - **Freshness:** §3, R1.7.

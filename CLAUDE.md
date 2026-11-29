@@ -24,7 +24,8 @@ This list is the allowed dependency list. Adding anything else needs Jeff's appr
 - **psycopg 3** against **Postgres** (Neon Free in production). Plain SQL migrations in `migrations/`, applied by `hub migrate`. No ORM.
 - **argparse** (standard library) for the `hub` CLI.
 - **pytest**, **ruff** (lint and format), **mypy --strict** with the Pydantic plugin, **gitleaks**, **make**.
-- **Google Cloud:** one Cloud Run service (`/mcp`, `/import`, webhooks), one Cloud Run Job, two Cloud Scheduler jobs, Secret Manager, Cloud Logging, Cloud Monitoring. Region `europe-west2`. Deployed by GitHub Actions on merge to `main` via Workload Identity Federation (no keys).
+- **PyYAML** (dev only, already locked through FastMCP): tests that read the GitHub Actions workflows.
+- **Google Cloud:** one Cloud Run service (`/mcp`, `/import`, webhooks), two Cloud Run Jobs (`arcadehub-migrate`, and `arcadehub-sync` from M1 task 7), two Cloud Scheduler jobs, Artifact Registry (one Docker repository), Secret Manager, Cloud Logging, Cloud Monitoring. Region `europe-west2`. Deployed by GitHub Actions on merge to `main` via Workload Identity Federation (no keys).
 - Tests use a real Postgres at Neon's major version (CI service container; the cloud environment's setup script). Never mocks of SQL.
 
 ## Commands
