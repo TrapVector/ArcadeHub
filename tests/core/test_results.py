@@ -132,14 +132,31 @@ def test_rule4_untrusted_line_names_free_text_columns_in_column_order() -> None:
         untrusted=["ad_name", "campaign_name"],
         money=["spend_gbp"],
     )
-    assert parse_result(text).untrusted == ["campaign_name", "ad_name"]
+    parsed = parse_result(text, free_text=["campaign_name", "ad_name"])
+    assert parsed.untrusted == ["campaign_name", "ad_name"]
+
+
+def test_rule4_checker_catches_a_free_text_column_left_off_the_untrusted_line() -> None:
+    # The failing side of rule 4: the formatter can't know which columns are free text,
+    # so each tool's tests name them with free_text=, and leaving one off fails.
+    text = format_result(
+        ["campaign_name", "ad_name"],
+        [["Half-term push", "Reel 1"]],
+        fresh=[META],
+        untrusted=["campaign_name"],
+    )
+    with pytest.raises(AssertionError, match=r"not on the untrusted line: \['ad_name'\]"):
+        parse_result(text, free_text=["campaign_name", "ad_name"])
+    no_line = format_result(["caption"], [["hi"]], fresh=[])
+    with pytest.raises(AssertionError, match="caption"):
+        parse_result(no_line, free_text=["caption"])
 
 
 def test_rule4_no_untrusted_line_when_none_apply() -> None:
     assert "# untrusted" not in format_result(["n"], [[1]], fresh=[])
 
 
-def test_rule4_untrusted_column_not_in_result_is_refused() -> None:
+def test_untrusted_column_not_in_result_is_refused() -> None:
     with pytest.raises(ValueError, match="untrusted"):
         format_result(["n"], [[1]], fresh=[], untrusted=["caption"])
 
