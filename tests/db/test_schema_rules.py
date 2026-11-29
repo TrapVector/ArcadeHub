@@ -244,3 +244,20 @@ def test_rule_10_v_school_periods_marks_fully_covered_entries_superseded(
     superseded: dict[int, bool] = dict(rows)
     assert superseded[first] is True
     assert superseded[partly] is False
+
+
+# --- R2.2: each account's own time zone is recorded ----------------------------------
+
+
+def test_r2_2_each_accounts_time_zone_is_recorded_and_readable(db: psycopg.Connection) -> None:
+    for source, tz in (("meta_ads", "America/Los_Angeles"), ("instagram", "Europe/London")):
+        db.execute(
+            "INSERT INTO dim_account (unit_id, source, account_id, time_zone, currency, "
+            "updated_at) VALUES ('hemel', %s, 'acct-1', %s, 'GBP', %s)",
+            (source, tz, NOW),
+        )
+    db.execute("SET LOCAL ROLE arcadehub_reader")
+    rows = db.execute(
+        "SELECT source, time_zone FROM v_accounts WHERE time_zone <> 'Europe/London'"
+    ).fetchall()
+    assert rows == [("meta_ads", "America/Los_Angeles")]
