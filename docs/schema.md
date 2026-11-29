@@ -90,7 +90,7 @@ Grain: one row per unit per date.
 | `is_bank_holiday` | boolean | no | England and Wales bank holiday, from GOV.UK's list. |
 | `bank_holiday_name` | text | yes | GOV.UK's title for it, when `is_bank_holiday`. |
 
-Written by the ingest role from `core/calendar.py`. The school period isn't stored here: it's worked out when read, in `v_calendar`, from `school_periods`. That way a `set_school_period` call shows up straight away, and the context role never needs to write the calendar. (This differs from spec R6.1's wording, which puts the school period in `dim_calendar`; see "For you" on the PR.)
+Written by the ingest role from `core/calendar.py`. The school period isn't stored here: it's worked out when read, in `v_calendar`, from `school_periods`. That way a `set_school_period` call shows up straight away, and the context role never needs to write the calendar (spec R6.1).
 
 ### `sync_log`
 Grain: one row per sync run, import or webhook delivery (R1.6).
