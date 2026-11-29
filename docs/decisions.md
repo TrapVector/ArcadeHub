@@ -56,3 +56,21 @@ Format:
 - **Alternatives:** Write `data-pipeline` and `mcp-server` seed profiles first. Deferred: fold them back into the seed after M1, from real experience (seed feedback).
 - **Who:** Jeff (milestone 0, stage 2)
 - **Revisit if:** The seed gains a data-pipeline or MCP profile before M1 starts.
+
+## 2026-11-29 — Milestone 0, stage 3: Jeff's answers on scope (D5, D9, D11, D13)
+- **Context:** Decisions from the prep doc that shape the spec.
+- **Decision:**
+  - D5: takings and bookings arrive in M1 by CSV import of the existing Beyonk and SumUp exports; Good Till API and Beyonk webhooks in M2.
+  - D9: annotations come in through one narrow write tool, `add_annotation`, which writes only to the annotations table (M3). The only exception to read-only.
+  - D11: no bulk export tool for now; open question O12 until a real need appears.
+  - D13: backfill to each API's maximum history, plus older history from exports Jeff already has.
+- **Alternatives:** wait for the till and booking APIs (M2) before any takings; annotations as a repo file (public repo, so business context would have to stay vague); a fixed backfill start date.
+- **Who:** Jeff (milestone 0, stage 3)
+- **Revisit if:** the exports turn out too inconsistent to import reliably; a real need for bulk export appears.
+
+## 2026-11-29 — Spec draft: structure and numbered rules
+- **Context:** Drafted spec §4–9 from `docs/research/data-hub-prep.md` (§3, §5–8) and Jeff's answers.
+- **Decision:** Rules are numbered R<section>.<n> so each maps to a named test. The CLI is one `hub` command (import, sync, backfill, rebuild, migrate). Currency other than GBP fails the run rather than converting. A CSV import with any invalid row imports nothing. Spec review round 1 opened with O1–O12.
+- **Alternatives:** Partial CSV imports that skip bad rows (rejected: silent gaps in takings); currency conversion (out of scope).
+- **Who:** Claude (milestone 0, stage 3)
+- **Revisit if:** Jeff wants a different CLI name or behavior in review.

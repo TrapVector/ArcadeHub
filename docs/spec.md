@@ -1,6 +1,6 @@
 # Spec
 
-ArcadeHub. Owner: Jeff. Status: draft in milestone 0; sections 0–3 agreed 2026-11-29, the rest still to be written.
+ArcadeHub. Owner: Jeff. Status: draft in milestone 0. Sections 0–3 agreed 2026-11-29; sections 4–9 in review (open questions in §10).
 
 ## 0. Public code, private data
 
@@ -47,28 +47,186 @@ Non-goals:
 
 ## 4. Core behaviour
 
-<!-- FILL: stage 3. -->
+### Terms
+
+- **Unit:** one arcade site. Today there's one, Continue Arcades Hemel. Every stored row carries a `unit_id`, so a second site would be a filter, not a migration.
+- **Source:** one platform feed, such as `meta_page`, `instagram`, `meta_ads`, `beyonk`, `goodtill`, or `calendar`. Each source is one module behind one interface.
+- **Business date:** the calendar date in Europe/London that a fact belongs to.
+- **Sync run:** one execution of one source's ingest, recorded in `sync_log`.
+- **Trailing window:** the recent days each incremental run re-pulls, to pick up restated or late data. Default 28 days, set per source.
+- **Raw payload:** an API response or import file exactly as received, minus personal data (R9.1), kept for re-derivation.
+- **Fact:** a normalized row in a `fact_*` table. **View:** a curated `v_*` view, the only thing Claude can query.
+- **Takings:** money taken, from the till (Good Till / SumUp POS Pro) and from bookings (Beyonk).
+
+Rules are numbered R<section>.<n>. Each one becomes at least one named test.
+
+### 4.1 Ingest
+
+- **R1.1** Every ingest is idempotent. Re-running a source for a date range replaces those days' facts. Afterwards, each day's row count is the same as after a single run.
+- **R1.2** Every incremental run re-pulls the source's trailing window. Restated values, such as late conversions, update the existing rows and never add new ones.
+- **R1.3** Every source implements `backfill(date_from, date_to)` and `incremental()`. Adding or changing a source never changes another source's code.
+- **R1.4** Backfills run in date chunks, each a separate job execution. If one chunk fails, the chunks that succeeded stay committed, and the failed chunk can be re-run alone.
+- **R1.5** The raw payload is stored before normalization. Facts can be rebuilt from stored raw payloads without calling the API again.
+- **R1.6** A failed source doesn't stop the others. Each run writes a `sync_log` row with the source, start and end time, date range covered, status, row counts and an error summary. The error summary contains no payload data.
+- **R1.7** The incremental run for every API source is scheduled daily, so that no source's data is more than a day old (§3).
+- **R1.8** Backfill depth: each API's maximum history, plus older history imported from exports Jeff already has.
+
+### 4.2 Dates and time
+
+- **R2.1** Facts are stored by business date in Europe/London. Timestamps are stored in UTC alongside it.
+- **R2.2** The platform account's own time zone is recorded per account. If it isn't Europe/London, `catalogue` reports the mismatch as a caveat.
+- **R2.3** Days when the clocks change have 23 or 25 hours. Sales in the repeated or skipped hour land on the correct business date.
+- **R2.4** All "now" and "today" values come from an injectable clock, so tests can fix the date.
+
+### 4.3 Money
+
+- **R3.1** Money is stored in GBP, as exact decimals, never floats.
+- **R3.2** Every money column states its VAT treatment (net or gross) in its name or definition. Ad spend and net takings are never added to or compared with gross figures without the tool saying so.
+- **R3.3** If a source reports a currency other than GBP, the run fails for that account with a clear error. Conversion is out of scope.
+
+### 4.4 Metrics
+
+- **R4.1** Reach and frequency are stored per period exactly as the platform reports them, in `fact_reach_period`. They are never summed across days, periods or platforms. The `metrics` tool refuses to aggregate them, and says why.
+- **R4.2** Platform metric names are mapped to ArcadeHub's names through a versioned mapping. For example, Meta renamed Impressions to Views (Nov 2025) and Reach to Viewers (Jun 2026). Only current platform metrics are requested.
+- **R4.3** A metric a platform doesn't provide for a row is stored as null, never zero.
+- **R4.4** Known gaps are recorded as caveats that `catalogue` reports. Examples: Instagram metrics unavailable under 100 followers, no insights for media inside albums, conversions in the last N days may still change.
+
+### 4.5 Takings and bookings
+
+- **R5.1** In M1, takings and bookings arrive by CSV import of the existing Beyonk and SumUp exports, through a command-line import. The file formats are contracts (see stage 4 contract docs).
+- **R5.2** Importing the same file twice, or two files with overlapping dates, never creates duplicate sales or bookings. Each row is identified by the source's own transaction or order ID.
+- **R5.3** A booking has two dates: `sold_at` (when it was bought) and `session_at` (when the visit is). Questions "by sale date" and "by session date" give distinct answers. A tool that groups bookings by date requires one of the two to be chosen.
+- **R5.4** An import that contains invalid rows imports nothing, and lists the row numbers and reasons. It never reports a real value; it gives the row number and the column.
+- **R5.5** (M2) A webhook replay or duplicate delivery never creates a duplicate sale or booking.
+
+### 4.6 Calendar
+
+- **R6.1** `dim_calendar` has one row per date, with day of week, England and Wales bank holiday flag and name, and Hertfordshire school period (`term`, `half_term`, `holiday`).
+- **R6.2** Every date that has a fact has a calendar row. A date with no school-period data is marked `unknown`, never assumed to be term.
+
+### 4.7 MCP server
+
+- **R7.1** Every request without the correct bearer token gets HTTP 401 before any tool runs. The token is compared in constant time.
+- **R7.2** The server connects to the database with a role that can only `SELECT` from `v_*` views, with a statement timeout. The only exception is R8.1.
+- **R7.3** Results are compact CSV text, with a header line giving the row count, a `truncated` flag and a freshness line (the last successful sync for each source used).
+- **R7.4** Results are capped at 200 rows by default. A result over the cap says it was truncated and how many rows there were. It is never silently cut.
+- **R7.5** Every response carries the caveats that apply to the data it used (R2.2, R4.1, R4.4).
+- **R7.6** Free text from platforms (captions, ad names, campaign names, booking notes) is marked in results as untrusted user-generated text. Tool descriptions say so.
+- **R7.7** `query` accepts a single read-only statement over `v_*` views. Anything else is rejected with a clear error: writes, DDL, multiple statements, or other schemas or tables.
+- **R7.8** No tool writes to any ad platform or source system, ever.
+
+### 4.8 Annotations (M3)
+
+- **R8.1** `add_annotation` is the only write tool. It inserts into the `annotations` table only (date range, note, created_at) through a role that can write nothing else. It can't update or delete.
+
+### 4.9 Privacy
+
+- **R9.1** Customer names, emails, phone numbers and other personal fields are dropped at ingest, before the raw payload is stored. Only counts, amounts, times and product or session identifiers are kept.
+- **R9.2** Logs never contain payloads, figures or credentials: only source, counts, durations and error types.
 
 ## 5. Interfaces
 
-<!-- FILL: stage 3. -->
+### 5.1 MCP tools (Claude's interface)
+
+Tool names, descriptions and outputs are part of the contract. They are written for the model, and Jeff reviews them like copy.
+
+| Tool | Milestone | Purpose |
+| :- | :- | :- |
+| `catalogue()` | M1 | Every view and column, with a definition, unit and grain. Date coverage and last successful sync per source. Current caveats. Claude calls it at the start of a session. |
+| `metrics(measures[], dimensions[], date_from, date_to, grain, filters)` | M1 | The everyday path. Server-side aggregation, with platform unioning, money and reach rules applied by construction. |
+| `query(sql, max_rows)` | M1 | Read-only SQL over `v_*` views, for questions nobody anticipated. |
+| `content(platform, date_from, date_to, sort_by, limit)` | M1 | Top and bottom posts, reels and stories with their metrics and captions (captions marked untrusted). |
+| `add_annotation(date_from, date_to, note)` | M3 | Logs business context such as events, price changes or new machines. |
+
+### 5.2 Command line (Jeff's interface, and the jobs')
+
+One command, `hub`, run with `uv run hub …` locally or as the entry point of Cloud Run Jobs.
+
+| Command | Purpose |
+| :- | :- |
+| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.4). Prints rows imported, rows replaced and date range; never prints figures. |
+| `hub sync <source>` | Incremental run for one source (R1.2). |
+| `hub backfill <source> <from> <to>` | Backfill, chunked (R1.4). |
+| `hub rebuild <source> <from> <to>` | Re-derive facts from stored raw payloads (R1.5). |
+| `hub migrate` | Apply database migrations. |
+
+### 5.3 Scheduled jobs
+
+Cloud Scheduler triggers one `hub sync <source>` job per API source, daily. Each is its own job execution, so one failure doesn't block the others (R1.6).
+
+### 5.4 Webhooks (M2)
+
+`POST` endpoints on the same service for Beyonk and Good Till. They verify signatures where the platform signs them, and are idempotent (R5.5).
 
 ## 6. Data and state
 
-<!-- FILL: stage 3. -->
+Stored in Postgres (Neon), in one database:
+
+| Table | Holds |
+| :- | :- |
+| `raw_*` | Raw payloads per source and run, minus personal data. Kept indefinitely. |
+| `fact_marketing_daily` | Per day, per platform, account, campaign, ad group and ad: spend (GBP), impressions or views, clicks, link clicks, conversions, conversion value (GBP), plus `metrics_json` for platform-specific extras. |
+| `fact_reach_period` | Reach and frequency per reported period (R4.1). |
+| `fact_organic_daily` | Account-level organic metrics per day per platform. |
+| `fact_content` / `dim_content` | One row per post, reel or story: metrics as of the last pull with `captured_at`; type, published_at, permalink, caption. |
+| `fact_takings` | One row per till sale or booking: `sold_at`, `session_at` (bookings), net and gross amounts, source transaction ID. |
+| `dim_calendar` | R6.1. |
+| `annotations` | M3, R8.1. |
+| `sync_log` | R1.6. |
+| `v_*` | Curated views, the only thing Claude can read. |
+
+- History is kept indefinitely. Volume for one site is far below the free plan's storage.
+- Nothing stored identifies a person (R9.1).
+- If the database is unreachable, tools return a clear error saying so, never an empty result.
 
 ## 7. Errors and edge cases
 
-<!-- FILL: stage 3. -->
+- **Expired or revoked token at a source:** that source's run fails, `sync_log` and `catalogue` say so with the action Jeff needs to take, and other sources carry on.
+- **Rate limits:** back off and retry within the run. If still limited, fail the chunk (R1.4) rather than store partial days.
+- **Partial day from a source:** a day is either written in full or not at all.
+- **Metric missing or renamed by a platform:** the run fails loudly for that metric rather than mapping it silently; the mapping is updated in a reviewed PR (R4.2).
+- **Malformed CSV:** R5.4. A file whose columns don't match the contract is rejected before any row is read.
+- **Empty results:** a tool returns zero rows with its freshness line, and says whether the source had data for the period at all.
+- **`query` timeout:** a clear error suggesting a narrower date range or `metrics`.
+- **Cold starts:** the first call after idle may take several seconds. That's acceptable.
+- **Clock changes:** R2.3.
 
 ## 8. Non-functional requirements
 
-<!-- FILL: stage 3. -->
+- **Security:** bearer-token auth on every MCP request (R7.1). Source credentials live in Google Secret Manager. The connector URL and token are treated as secrets (§0). Secret scanning runs in the check command and CI.
+- **Privacy:** §0, R9.1, R9.2. Logs stay private in Cloud Logging. Ingest never runs in public CI.
+- **Performance:** warm tool calls answer within a few seconds for a year of data. Default result cap of 200 rows keeps Claude's context small.
+- **Freshness:** §3, R1.7.
+- **Cost:** within free tiers where possible; a budget alert in Google Cloud (§3).
+- **Accessibility:** Not applicable: there's no UI.
+- **Supported clients:** Claude custom connectors in claude.ai, Claude Code and scheduled sessions, over Streamable HTTP on public HTTPS.
 
 ## 9. Out of scope
 
-<!-- FILL: stage 3. -->
+| Item | Planned for |
+| :- | :- |
+| Good Till API and webhooks, Beyonk webhooks | M2 |
+| Google Ads, ChatGPT Ads | M2 |
+| Reddit Ads | M3 |
+| `add_annotation`, companion Claude skill, showcase README | M3 |
+| Bulk export tool (D11) | Deferred until a real need appears |
+| OAuth for the connector | Only if someone other than Jeff needs access |
+| Dashboards, ad-platform writes, sharing with franchisees, customer-level data | Not planned |
+| Currency conversion, weather history | Not planned |
 
 ## 10. Open questions
 
-<!-- FILL: stage 3 review rounds. -->
+Numbered for good (O1, O2, …); numbers are never reused. Resolved questions are struck through with the date and where the answer went. Unresolved ones say which milestone they block.
+
+- **O1. Business day.** Does the arcade ever trade after midnight? Is a sale's business date simply its Europe/London calendar date? Recommendation: yes, the calendar date. Blocks: M1.
+- **O2. VAT and the "net" columns.** Are the Beyonk and SumUp "net revenue" columns (column O) ex-VAT? Are they after refunds and fees? What figure should "takings" mean by default in answers? Recommendation: net ex-VAT after refunds, if the exports allow it. Blocks: M1.
+- **O3. Refunds and cancellations.** How do refunds, voids and cancelled bookings appear in each export: negative rows, a status column, or missing? Blocks: M1.
+- **O4. Double counting.** Is any Beyonk booking also rung through the till, or paid on the SumUp terminal, so that it appears in both exports? Blocks: M1.
+- **O5. Row identity.** Does each export have a unique transaction or order ID column (R5.2)? If not, what identifies a row? Blocks: M1 (contract docs, stage 4).
+- **O6. Daily sync time.** When should the daily runs happen? Recommendation: 05:00 Europe/London, so yesterday is complete before your morning. Blocks: M1.
+- **O7. Meta assets.** Is it exactly one Facebook Page, one Instagram account and one ad account? Blocks: M1.
+- **O8. Content history.** For posts, keep only the latest metrics, or a daily snapshot for each post's first few weeks (shows how a post grew)? Recommendation: daily snapshots for 28 days after publishing, then latest only. Blocks: M1.
+- **O9. Instagram stories.** Story insights are only available for a short time after posting (*check at build time*). Do you post stories, and do you want their metrics? Capturing them needs a job that runs several times a day. Blocks: M1.
+- **O10. School terms source.** Hertfordshire term dates: should you maintain the file (owned content), or Claude from the county's published dates, with you checking? Bank holidays would come from GOV.UK's published list. Blocks: M1.
+- **O11. Default trailing window.** Is 28 days right for Meta, or should it match the ad account's attribution setting? Blocks: M1 (can be decided in the Meta task).
+- **O12. Bulk export tool (D11).** Deferred until a real need appears. Blocks: none yet.
