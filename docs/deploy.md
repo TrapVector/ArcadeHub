@@ -21,7 +21,7 @@ Task 7 adds the `arcadehub-sync` job, its service account and the two Cloud Sche
 ## Before you start
 
 - The ArcadeHub project is linked to billing, the £10 budget alert exists, and the Neon project exists in AWS Europe (London) (`docs/before-you-start.md`).
-- In Neon: project dashboard → **Connect** → turn **Connection pooling off** → copy the connection string. That's the owner's direct connection, used only for migrations (Neon's pooler doesn't support the lock the migration runner takes). Don't create roles in Neon's **Roles** page: Neon gives those `neon_superuser`. Step 5 makes the logins.
+- In Neon: project dashboard → **Connect** → turn **Connection pooling off** → copy the connection string. That's the owner's direct connection, used only for migrations, as Neon's docs recommend for schema changes. The app's logins use the pooled host; their transaction-level locks and `SET LOCAL` work through Neon's pooler. Don't create roles in Neon's **Roles** page: Neon gives those `neon_superuser`. Step 5 makes the logins.
 
 ## 1. Start the shell
 
