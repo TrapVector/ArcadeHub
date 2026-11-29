@@ -290,3 +290,13 @@ Format:
 - **Alternatives:** one transaction per file (a half-applied run is possible); login roles created in the migration (passwords would need a home); context role reading `annotations` directly; created_at set from the app's clock.
 - **Who:** Claude (M1 task 2)
 - **Revisit if:** a migration ever needs to run outside a transaction (for example `CREATE INDEX CONCURRENTLY`); the runner grows past about 100 lines (switch to Alembic, per stage 5).
+
+## 2026-11-29 — Task 2: schema v1 and wording approved
+- **Context:** The "For you" items on [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5), after the reflection pass.
+- **Decision:**
+  - `docs/schema.md` is v1, including the changes made after the draft review: the ad dims in separate sections, the `gov_uk` platform, `meta_content`'s platform `meta`, no `unit_id` on `dim_source`, the `is_final` wording, ingest unable to delete raw payloads or runs, and no temporary tables for any role.
+  - The four extra `hub migrate` errors are agreed as worded ([Tour 5](https://github.com/TrapVector/ArcadeHub/pull/5#discussion_r4732279085)): missing applied file, out-of-order file, bad file name, missing folder.
+  - The eight `dim_source` descriptions in `migrations/0001_initial.sql` are agreed as worded; `catalogue` shows them.
+- **Alternatives:** —
+- **Who:** Jeff
+- **Revisit if:** `catalogue` in task 3a shows the descriptions read badly to Claude in practice.

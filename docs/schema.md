@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** DRAFT (M1 task 2, 2026-11-29)
+**Version:** v1 (agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -368,3 +368,4 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 ## Changelog
 
 - DRAFT — 2026-11-29 — first draft, M1 task 2.
+- v1 — 2026-11-29 — first agreed version (Jeff, [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)).
