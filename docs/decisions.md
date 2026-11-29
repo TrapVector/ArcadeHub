@@ -186,3 +186,10 @@ Format:
 - **Alternatives:** no-go on lack of use; ads first in M2.
 - **Who:** Jeff (exit check, go/no-go, dates, M2 order); Claude (cost line in the exit check, milestone wording)
 - **Revisit if:** Google Ads approval lands early, or Reddit ads start before M2 ends.
+
+## 2026-11-29 — Milestone 0, stage 9: M1 plan draft
+- **Context:** Stage 9. Twelve tasks from the roadmap's M1 scope, sized for one session and one review each.
+- **Decision:** Order: scaffold and CI; schema contract and calendar; MCP server core; context write tools (parallel with deploy); deploy and connector; import (parallel with sync); scheduled sync and failure reporting; Meta organic; Meta content and stories; Meta ads (parallel with content); `metrics` and `content` tools; upstream watch and exit readiness. Bank holidays are the first synced source, so the sync and failure machinery is proven before Meta. Deploy comes before import so `/import` exists in production. Task numbers in `docs/before-you-start.md` follow this plan (deploy is task 5, not task 4 as an earlier entry said).
+- **Alternatives:** Meta first, before the sync machinery (riskier: two hard things in one task); `metrics` before the data exists (tests only on fixtures, so it's later instead).
+- **Who:** Claude (draft for Jeff's review)
+- **Revisit if:** Jeff's review changes order or size.
