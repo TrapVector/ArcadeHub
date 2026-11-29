@@ -109,15 +109,26 @@ def login_urls(owner_url: str, passwords: dict[str, str], *, pooled: bool = True
 
 def _psql(owner_url: str, script: str) -> str:
     result = subprocess.run(
-        ["psql", "--no-psqlrc", "--quiet", "--tuples-only", "--no-align", owner_url],
+        # Terse errors: no "LINE n: …" echo of the statement, which could hold a password.
+        [
+            "psql",
+            "--no-psqlrc",
+            "--quiet",
+            "--tuples-only",
+            "--no-align",
+            "--set=VERBOSITY=terse",
+            "--set=ON_ERROR_STOP=on",
+            owner_url,
+        ],
         input=script,
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode != 0:
-        # psql's own message names the failing statement, never a password variable.
-        raise RuntimeError(f"psql failed: {result.stderr.strip()}")
+        # Only psql's first error line: the error itself, never the statement text.
+        lines = result.stderr.strip().splitlines()
+        raise RuntimeError(f"psql failed: {lines[0] if lines else f'exit {result.returncode}'}")
     return result.stdout
 
 

@@ -284,3 +284,13 @@ def test_owner_url_command_reads_stdin_and_prints_no_newline() -> None:
     assert result.returncode == 0
     assert result.stdout == nl.with_tls(NEON_OWNER)
     assert secrets.compare_digest(result.stderr, "")
+
+
+def test_a_psql_error_never_quotes_the_statement(migrated_database_url: str) -> None:
+    # A failing statement that held a password must not reach the terminal.
+    with pytest.raises(RuntimeError) as e:
+        nl._psql(migrated_database_url, "SELECT 'synthetic-password-marker' +;")
+    message = str(e.value)
+    assert message.startswith("psql failed: ")
+    assert "synthetic-password-marker" not in message
+    assert "\n" not in message
