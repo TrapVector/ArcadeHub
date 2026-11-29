@@ -37,6 +37,10 @@ def read_only_session(
         conn.execute(f"SET LOCAL transaction_timeout = {transaction_ms}")
         try:
             yield conn
+        except psycopg.OperationalError:
+            # The connection dropped mid-session. Callers that need finer errors (a
+            # statement timeout is an OperationalError too) catch them first.
+            raise DatabaseUnavailableError() from None
         finally:
             _end(conn)
 

@@ -346,3 +346,19 @@ Format:
 - **Alternatives:** a hand-written lexer with deny rules (no dependency, leakier); a section name as the first line of each block (breaks rule 2).
 - **Who:** Jeff (all answers); Claude (drafts and recommendations)
 - **Revisit if:** the function list blocks a reasonable question (add the function in a reviewed PR); Claude misreads the catalogue in practice.
+
+## 2026-11-29 — Task 3a: implementation choices
+- **Context:** Details task 3a leaves open (decide and log).
+- **Decision:**
+  - `src/arcadehub/catalogue/` holds what catalogue says, as pure data: `views.py` (every view column with type, unit, definition, a `doc=` reference to the `docs/schema.md` column it is copied from, or `doc=None` for new wording), `caveats.py`, `status.py`, and `report.py`, which builds catalogue's text and a query's freshness and caveats. Tests pin the view and column lists, untrusted flags and copied definitions to the doc, and the types to the migrated database.
+  - Each view names the sources whose freshness a result from it reports (`ViewDef.sources`); a test checks every `dim_source` row is named. `fresh` lists sources in name order.
+  - A query runs as `DECLARE … NO SCROLL CURSOR`, `FETCH max_rows`, `MOVE FORWARD ALL` (its count gives `total_rows`) in a `READ ONLY` transaction. The statement text is cut from pglast's statement location, so trailing semicolons and comments can't break the `DECLARE`. Each statement gets what is left of one 15-second budget (`statement_timeout`), with `transaction_timeout` 5 seconds longer as a backstop. Freshness and caveats are read in the same transaction.
+  - Untrusted output columns: Postgres's own column origin (`PQftable`/`PQftablecol`, which follows aliases, subqueries and CTEs) names an untrusted view column; otherwise, a column whose type can hold text, in a query that references an untrusted column, a `*`, or a name that is no view column (a whole-row reference or a CTE's renamed column).
+  - Money formatting applies to number columns whose names end in `_gbp`. Floats become exact decimals; `jsonb` and arrays become compact JSON; timestamps without a time zone are written to the second without `Z`; intervals as Python writes them. Repeated output column names are numbered (`date`, `date_2`), since the CSV header must not repeat.
+  - Postgres errors map by SQLSTATE: `57014` and `25P04` to `timeout`, `42501` to the `not_allowed` backstop, `25006` to the read-only `not_allowed`, classes `22`, `42`, `54`, `2F` and `0A` to `bad_request` with the primary message's first line, a dropped connection to `unavailable`; anything else stays masked. The session's closing rollback swallows its own error (a late statement-timeout cancel can land on it) and closes the connection, so it never masks the real error.
+  - `max_rows` has no bounds in the tool's JSON schema, so an out-of-range value gets the agreed `bad_request` instead of FastMCP's validation text. A non-integer still gets FastMCP's validation error.
+  - `ping` and its clock and database-check wiring are gone; `build_server` takes only the reader URL. `db/health.check_reachable` stays, unused by the server, for a later health check.
+  - The reader login fixture moved to `tests/conftest.py`; `tests/support/synthetic.py` is the shared synthetic dataset for database and end-to-end tests.
+- **Alternatives:** wrapping the query in `count(*) OVER ()` (re-orders nothing in practice but isn't guaranteed); running it twice for a count; marking every text column untrusted (noisy); refusing repeated column names.
+- **Who:** Claude (M1 task 3a)
+- **Revisit if:** a function Claude needs is missing from the list; the over-marking of computed text gets in Claude's way.

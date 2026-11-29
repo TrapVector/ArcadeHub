@@ -1,7 +1,8 @@
 """End to end: start the real MCP server against the test database and call it over HTTP.
 
-Covers contract rule 1 (401 before any tool runs), rules 2-3 through `ping`'s result,
-rule 10 (`unavailable` when the database can't be reached) and the server info version.
+On the synthetic dataset: contract rule 1 (401 before any tool runs), `catalogue`, a
+`query` that truncates (rules 2-4), a refused write (rule 8), rule 10 (`unavailable` when
+the database can't be reached) and the server info version.
 """
 
 import asyncio
@@ -14,15 +15,17 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 
 from arcadehub.server.auth import UNAUTHORIZED_BODY
-from tests.support.result_text import parse_result
+from tests.support.result_text import parse_catalogue, parse_result
+from tests.support.synthetic import CAPTIONS, TAKINGS_ROWS, seed
 
 pytestmark = pytest.mark.e2e
 
@@ -81,7 +84,9 @@ def _server(reader_database_url: str) -> Iterator[str]:
 
 
 @pytest.fixture(scope="module")
-def server_url(reader_url: str) -> Iterator[str]:
+def server_url(migrated_database_url: str, reader_url: str) -> Iterator[str]:
+    with psycopg.connect(migrated_database_url) as conn:
+        seed(conn)
     with _server(reader_url) as url:
         yield url
 
@@ -94,13 +99,23 @@ def down_server_url() -> Iterator[str]:
         yield url
 
 
-async def _call(url: str, token: str, tool: str) -> tuple[list[str], bool, str]:
-    async with Client(StreamableHttpTransport(url=url, auth=token)) as client:
+async def _call(
+    url: str, token: str, tool: str, args: dict[str, Any] | None = None
+) -> tuple[list[str], bool, str]:
+    transport = StreamableHttpTransport(url, headers={"Authorization": f"Bearer {token}"})
+    async with Client(transport) as client:
         tools = await client.list_tools()
-        result = await client.call_tool(tool, {}, raise_on_error=False)
+        result = await client.call_tool(tool, args or {}, raise_on_error=False)
     block = result.content[0]
     assert block.type == "text"
-    return [t.name for t in tools], result.is_error, block.text
+    return sorted(t.name for t in tools), result.is_error, block.text
+
+
+def call(url: str, tool: str, args: dict[str, Any] | None = None) -> tuple[bool, str]:
+    # asyncio.run instead of an async pytest plugin, to keep to the stack's dependencies.
+    names, is_error, text = asyncio.run(_call(url, TOKEN, tool, args))
+    assert names == ["catalogue", "query"]
+    return is_error, text
 
 
 @pytest.mark.parametrize(
@@ -122,7 +137,7 @@ def test_rule1_request_without_the_right_token_gets_401(
 def test_rule1_tool_call_with_a_wrong_token_gets_401(server_url: str) -> None:
     # A tools/call straight away, without a session: still 401 from the middleware, never
     # a JSON-RPC answer from FastMCP.
-    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "ping"}}
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "catalogue"}}
     response = httpx.post(
         server_url,
         json=call,
@@ -134,7 +149,7 @@ def test_rule1_tool_call_with_a_wrong_token_gets_401(server_url: str) -> None:
 
 def test_rule1_client_with_a_wrong_token_cant_connect(server_url: str) -> None:
     with pytest.raises(Exception, match="error response"):
-        asyncio.run(_call(server_url, "wrong-token", "ping"))
+        asyncio.run(_call(server_url, "wrong-token", "catalogue"))
 
 
 def test_rule1_right_token_is_served_and_reports_the_contract_version(server_url: str) -> None:
@@ -157,25 +172,68 @@ def test_rule1_right_token_is_served_and_reports_the_contract_version(server_url
     assert body["result"]["serverInfo"]["version"] == "arcadehub-tools/DRAFT"
 
 
-def test_ping_result_uses_the_result_format(server_url: str) -> None:
-    # asyncio.run instead of an async pytest plugin, to keep to the stack's dependencies.
-    names, is_error, text = asyncio.run(_call(server_url, TOKEN, "ping"))
-    assert names == ["ping"]
+def test_catalogue_returns_its_three_sections(server_url: str) -> None:
+    is_error, text = call(server_url, "catalogue")
     assert not is_error
-    parsed = parse_result(text)  # checks rules 2 and 3
-    assert (parsed.rows, parsed.truncated, parsed.fresh) == (1, False, "none")
-    assert parsed.header == ["status", "server_time"]
-    status, server_time = parsed.data[0]
-    assert status == "ok"
-    # The server runs on the real clock, so only the shape is checked here; the
-    # unit test with a fixed clock checks the value.
-    datetime.strptime(server_time, "%Y-%m-%dT%H:%M:%SZ")  # noqa: DTZ007
+    blocks = parse_catalogue(text)  # rules 2 and 3 for each block
+    assert list(blocks) == ["views", "sources", "caveats"]
+    assert ["v_content", "caption"] in [r[:2] for r in blocks["views"].data]
+    sources = {r[0]: r[4] for r in blocks["sources"].data}
+    assert (sources["sumup"], sources["meta_content"], sources["beyonk"]) == (
+        "success",
+        "success",
+        "never",
+    )
 
 
+def test_query_truncates_and_reports_the_total(server_url: str) -> None:
+    is_error, text = call(
+        server_url,
+        "query",
+        {
+            "sql": "SELECT transaction_id, item_name, amount_net_gbp FROM v_takings ORDER BY 1",
+            "max_rows": 4,
+        },
+    )
+    assert not is_error
+    parsed = parse_result(text, free_text=["item_name"])  # rules 2, 3 and 4
+    assert (parsed.rows, parsed.truncated, parsed.total_rows) == (4, True, TAKINGS_ROWS)
+    assert parsed.fresh == "beyonk=never; sumup=2026-11-24T09:12:00Z"
+    assert parsed.data[0] == ["T0000", "Synthetic arcade card", "10.00"]
+
+
+def test_query_marks_captions_untrusted_and_returns_them_as_data(server_url: str) -> None:
+    is_error, text = call(server_url, "query", {"sql": "SELECT caption FROM v_content ORDER BY 1"})
+    assert not is_error
+    parsed = parse_result(text, free_text=["caption"])
+    assert sorted(r[0] for r in parsed.data) == sorted(CAPTIONS)
+
+
+def test_rule8_a_write_is_refused(server_url: str) -> None:
+    is_error, text = call(server_url, "query", {"sql": "DELETE FROM v_annotations"})
+    assert is_error
+    assert text == (
+        "error: not_allowed: query only reads. Send a SELECT or WITH … SELECT; "
+        "writes and DDL aren't allowed."
+    )
+
+
+def test_rule8_a_table_is_refused(server_url: str) -> None:
+    is_error, text = call(server_url, "query", {"sql": "SELECT * FROM raw_payload"})
+    assert is_error
+    assert text == (
+        "error: not_allowed: query can only read v_* views, and raw_payload isn't one. "
+        "Call catalogue for the list."
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"), [("catalogue", {}), ("query", {"sql": "SELECT * FROM v_sources"})]
+)
 def test_rule10_unreachable_database_gives_unavailable_not_an_empty_result(
-    down_server_url: str,
+    down_server_url: str, tool: str, args: dict[str, Any]
 ) -> None:
-    _, is_error, text = asyncio.run(_call(down_server_url, TOKEN, "ping"))
+    is_error, text = call(down_server_url, tool, args)
     assert is_error
     assert text == (
         "error: unavailable: the ArcadeHub database can't be reached right now. "

@@ -7,7 +7,6 @@ import argparse
 import sys
 
 from arcadehub.adapters.secrets import EnvSecrets, MissingSecretError, Secret
-from arcadehub.clock import SystemClock
 from arcadehub.server.app import MCP_PATH, build_server, http_middleware
 
 
@@ -23,7 +22,7 @@ def main() -> int:
     except MissingSecretError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    mcp = build_server(reader_database_url=reader_url, clock=SystemClock())
+    mcp = build_server(reader_database_url=reader_url)
     mcp.run(
         transport="http",
         host=args.host,
