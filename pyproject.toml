@@ -37,6 +37,18 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "DTZ", "TID", "PT", "N"]
 
+# Architecture rule (CLAUDE.md): all "now" values come from arcadehub.clock.
+# The banned names apply everywhere except clock.py (per-file-ignores below).
+# src/arcadehub/core/ruff.toml adds the pure-core bans on top of these.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Use arcadehub.clock for the current time."
+"datetime.datetime.utcnow".msg = "Use arcadehub.clock for the current time."
+"datetime.datetime.today".msg = "Use arcadehub.clock for the current time."
+"datetime.date.today".msg = "Use arcadehub.clock for today's date."
+
+[tool.ruff.lint.per-file-ignores]
+"src/arcadehub/clock.py" = ["TID251"]
+
 # --- mypy ---------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.12"

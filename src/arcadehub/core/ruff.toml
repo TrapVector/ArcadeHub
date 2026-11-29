@@ -1,0 +1,26 @@
+# Pure core (CLAUDE.md architecture rules): no network, database, environment or clock.
+# Extends the project config, so the repo-wide "now" bans still apply here.
+extend = "../../../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Use arcadehub.clock for the current time."
+"datetime.datetime.utcnow".msg = "Use arcadehub.clock for the current time."
+"datetime.datetime.today".msg = "Use arcadehub.clock for the current time."
+"datetime.date.today".msg = "Use arcadehub.clock for today's date."
+"arcadehub.clock".msg = "core/ is pure: take the time as an argument instead of importing the clock."
+"os.environ".msg = "core/ is pure: no environment access. Pass values in as arguments."
+"os.getenv".msg = "core/ is pure: no environment access. Pass values in as arguments."
+"os.putenv".msg = "core/ is pure: no environment access."
+"time".msg = "core/ is pure: no clock access."
+"socket".msg = "core/ is pure: no network access."
+"ssl".msg = "core/ is pure: no network access."
+"http".msg = "core/ is pure: no network access."
+"urllib".msg = "core/ is pure: no network access."
+"httpx".msg = "core/ is pure: no network access. Use an adapter or source module."
+"fastmcp".msg = "core/ is pure: the MCP layer calls core, not the other way round."
+"psycopg".msg = "core/ is pure: no database access. Use arcadehub.db."
+"sqlite3".msg = "core/ is pure: no database access."
+"arcadehub.db".msg = "core/ is pure: no database access."
+"arcadehub.sources".msg = "core/ is pure: sources call core, not the other way round."
+"arcadehub.adapters".msg = "core/ is pure: adapters call core, not the other way round."
+"arcadehub.server".msg = "core/ is pure: the server calls core, not the other way round."
