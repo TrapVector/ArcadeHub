@@ -115,6 +115,24 @@ def test_rule3_checker_rejects_truncation_without_total() -> None:
         parse_result(untruncated.replace("truncated=false", "truncated=false total_rows=2"))
 
 
+def test_rule3_a_known_total_reports_truncation_for_the_rows_fetched() -> None:
+    # query fetches max_rows rows and counts the rest without reading them.
+    parsed = parse_result(
+        format_result(["date", "n"], _rows(3), fresh=[], max_rows=3, total_rows=9)
+    )
+    assert (parsed.rows, parsed.truncated, parsed.total_rows) == (3, True, 9)
+    text = format_result(["date", "n"], _rows(2), fresh=[], max_rows=3, total_rows=2)
+    assert text.splitlines()[0] == "# rows=2 truncated=false"
+
+
+@pytest.mark.parametrize(("given", "total"), [(4, 3), (2, 5)])
+def test_rule3_a_known_total_that_disagrees_with_the_rows_is_refused(
+    given: int, total: int
+) -> None:
+    with pytest.raises(ValueError, match="total_rows"):
+        format_result(["date", "n"], _rows(given), fresh=[], max_rows=3, total_rows=total)
+
+
 @pytest.mark.parametrize("max_rows", [0, 1001, -1])
 def test_rule3_max_rows_outside_1_to_1000_is_refused(max_rows: int) -> None:
     with pytest.raises(ValueError, match="max_rows"):

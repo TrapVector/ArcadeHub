@@ -1,6 +1,6 @@
 # MCP tool interface
 
-**Version:** DRAFT (written in milestone 0, 2026-11-29). Jeff approves it as v1 when the M1 MCP tools PR shows it working.
+**Version:** v1 (agreed 2026-11-29, M1 task 3a).
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -29,7 +29,7 @@ Every tool returns one text block in this shape:
 - The `#` lines always come first, in this order. `caveat` and `untrusted` lines are left out when none apply.
 - The `fresh` line is always present. It reads `# fresh: none` when the result uses no source, and gives `<source>=never` for a source used that has no successful sync yet.
 - The CSV follows RFC 4180, comma-separated, with a header. Dates are `YYYY-MM-DD`, timestamps are ISO 8601 UTC, money is a plain decimal with two places (GBP), and null is an empty field.
-- `catalogue` and the write tools use the same `#` lines, followed by CSV or a one-line confirmation.
+- `catalogue` and the write tools use the same `#` lines, followed by CSV or a one-line confirmation. Each `catalogue` section is a full block of this shape with one more line straight after `# fresh:`: `# section: <name>`.
 
 Errors come back as an MCP tool error with one line: `error: <code>: <plain-words message and what to try instead>`. Codes: `bad_request`, `not_allowed`, `timeout`, `unavailable`, `refused_rule` (for example, aggregating reach).
 
@@ -37,7 +37,7 @@ Errors come back as an MCP tool error with one line: `error: <code>: <plain-word
 
 ### `catalogue()`
 
-Call first in every session. It returns three CSV sections, each separated by a blank line and starting with its own `#` header:
+Call first in every session. It returns three CSV sections, each separated by a blank line and starting with its own `#` lines (`# rows=`, `# fresh:`, then `# section: <name>`):
 
 | Section | Columns |
 | :- | :- |
@@ -123,3 +123,5 @@ The server reports its contract version in the MCP server info (`arcadehub-tools
 
 - DRAFT — 2026-11-29 — first draft, milestone 0.
 - DRAFT — 2026-11-29 — `fresh` line: `none` and `never` added (Jeff, M1 task 3).
+- DRAFT — 2026-11-29 — `catalogue` sections named by a `# section:` line after `# fresh:` (Jeff, M1 task 3a).
+- v1 — 2026-11-29 — first agreed version (Jeff, [PR #7](https://github.com/TrapVector/ArcadeHub/pull/7)).

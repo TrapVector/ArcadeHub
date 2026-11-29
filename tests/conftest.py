@@ -136,3 +136,20 @@ def db(migrated_database_url: str) -> Iterator[psycopg.Connection]:
             yield conn
         finally:
             conn.rollback()
+
+
+@pytest.fixture(scope="module")
+def reader_url(migrated_database_url: str) -> Iterator[str]:
+    """A login role in the MCP read group (as task 5 will create in Neon), synthetic password."""
+    role, password = f"arcadehub_test_reader_{secrets.token_hex(4)}", secrets.token_hex(16)
+    with psycopg.connect(migrated_database_url, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE arcadehub_reader").format(
+                sql.Identifier(role), sql.Literal(password)
+            )
+        )
+    try:
+        yield psycopg.conninfo.make_conninfo(migrated_database_url, user=role, password=password)
+    finally:
+        with psycopg.connect(migrated_database_url, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
