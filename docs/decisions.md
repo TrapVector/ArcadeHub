@@ -154,3 +154,16 @@ Format:
 - **Alternatives:** Write CLAUDE.md in place now (breaks resuming).
 - **Who:** Claude (milestone 0)
 - **Revisit if:** —
+
+## 2026-11-29 — Milestone 0, stage 6: workflow and rules
+- **Context:** Stage 6. The review method came from prep doc §13; Jeff answered the rest.
+- **Decision:**
+  - Review happens in GitHub: reflection pass, then a numbered review tour with `🤖 Claude:` labels, as written in `docs/workflow.md`.
+  - Parallel sessions: one at a time to start; up to two (parallel ok tasks only) after about three merged tasks.
+  - Always ask, beyond the defaults: model-facing wording (tool names, descriptions, results, errors); anything touching Google Cloud; metric definitions; scheduled tasks, labels and automations.
+  - Model: the strongest available for every task session; lighter for routine doc-only fixes.
+  - Sessions watch their PRs, keep them green and answer threads.
+  - Claude's additions: issue-fix branches named `fix/<issue>-<name>`; architecture folders under `src/arcadehub/`; lint-enforced pure core and clock; a project "Never" list for public-repo data safety.
+- **Alternatives:** two sessions from the start; default model with the strongest for hard tasks; sessions stop after the final message.
+- **Who:** Jeff (parallelism, ask list, model, PR watching); Claude (folder names, branch naming for issues, Never additions)
+- **Revisit if:** review load becomes the bottleneck (more parallelism), or tours become noise.

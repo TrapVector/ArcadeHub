@@ -36,3 +36,44 @@ make check                   # lint + types + test + e2e + secrets: the definiti
 
 - Any way a mistake can be made to fail in `make check` should be used: a test, a lint rule, a type, a validator. "Caught in review" is the last resort, not the plan.
 - Before using a fast-moving API (FastMCP, Meta Graph and Marketing API, Google Ads), read its current docs for the pinned version. Don't rely on memory. If the docs host is unreachable, say so and stop.
+
+## Architecture rules (draft)
+
+- Pure logic lives in `src/arcadehub/core/`: normalization, metric mapping, business-date rules, money, result formatting. No network, database, environment or clock imports there; lint (ruff's banned-imports rule) enforces it. Every rule in `docs/spec.md` gets a unit test there or at the edge it belongs to.
+- All "now" values come from `src/arcadehub/clock.py` (injectable). Nothing calls `datetime.now()` or `date.today()` elsewhere; lint enforces it.
+- External services go through adapters in `src/arcadehub/sources/<source>/` (one module per source, implementing `backfill` and `incremental`) and `src/arcadehub/adapters/` (GitHub issues, secrets). Each has an interface, a real implementation and a fake for tests.
+- The MCP layer (`src/arcadehub/server/`) only parses arguments and calls tested functions. No SQL or business rules in tool functions.
+- The MCP server's database role can only `SELECT` from `v_*` views, plus insert into the two context tables (spec §4.8). Tests prove the role can't do more.
+- Every ingest is idempotent, re-pulls its trailing window, and stores the raw payload (minus personal data) before normalizing (spec §4.1).
+- Contract tests use synthetic fixtures in `tests/fixtures/`, shaped like real responses, never recorded from them.
+
+## How each session works (additions to the template)
+
+- Branch names: numbered plan tasks use `m<milestone>/<task-number>-<short-name>` from the latest `main` (standing permission from Jeff; don't ask). GitHub issues use `fix/<issue-number>-<short-name>`. Everything else uses the session's assigned branch.
+- After opening the PR, subscribe to it, keep it green, and answer Jeff's review threads (`docs/workflow.md`).
+- Before handing over: one reflection pass, then the review tour (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`.
+- Final message: what changed, the PR link, the `make check` summary lines, the review path with links to each tour comment, and anything Jeff needs to decide.
+
+## Definition of done additions
+
+- `make check` passes locally and in CI.
+- New behavior has tests: unit tests for logic, a database test for anything that touches SQL, and the end-to-end MCP test for any new or changed tool.
+- For output a person reads (CLI output, tool results), the PR description includes a synthetic sample.
+- The reflection pass has run and the PR description summarizes it; the tour review is posted with numbered inline comments; every "For you" question is answered or logged as open.
+
+## When to ask vs decide (project additions)
+
+STOP AND ASK, in addition to the template's list:
+- Any wording a model reads: MCP tool names, descriptions, parameters, result text and errors.
+- Anything touching Google Cloud: new services, IAM roles, scheduler changes, or anything that could cost money.
+- Metric definitions: how any measure is calculated, since it decides what answers mean.
+- Creating or changing scheduled Claude tasks, GitHub labels, automations or issue templates.
+
+## Never (project additions)
+
+- Put real data anywhere public: no real figures, exports, API responses, account IDs, Page or ad-account names, or the connector URL in the repo, issues, PRs, commit messages, review comments or CI logs (spec §0).
+- Open, read, print or summarize a real export file; pass it to `hub import` as it is (spec R5.9). Never commit one.
+- Print or log an API response body, outside tests on synthetic fixtures.
+- Run ingest or import in GitHub Actions (its logs are public).
+- Call any ad-platform or source-system endpoint that writes (spec R7.8).
+- Ask for secret values in chat. Say where they go (Secret Manager, GitHub secrets, environment settings) and that Jeff enters them.
