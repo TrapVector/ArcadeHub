@@ -32,6 +32,7 @@ PROJECT_ID=your-project-id   # the ArcadeHub project's ID, from the console's pr
 gcloud config set project "$PROJECT_ID"
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 REGION=europe-west2
+DEPLOY_SA="arcadehub-deploy@$PROJECT_ID.iam.gserviceaccount.com"
 ```
 
 *Check:* `gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)'` prints `True`.
@@ -71,7 +72,6 @@ The keep policy wins over the delete policy, so the 5 newest images always stay;
 for sa in arcadehub-service arcadehub-migrate arcadehub-deploy; do
   gcloud iam service-accounts create "$sa" --display-name="$sa"
 done
-DEPLOY_SA="arcadehub-deploy@$PROJECT_ID.iam.gserviceaccount.com"
 
 # The deploy account: deploy and run Cloud Run resources (not change who may call them),
 # push images to this one repository, and act as the two runtime accounts.

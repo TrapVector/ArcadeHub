@@ -84,3 +84,11 @@ def test_no_secret_is_shown_by_the_setup_commands() -> None:
     assert reads.count("mcp-token") == 1  # pasted into the connector's header
     assert 'export ARCADEHUB_DATABASE_URL="$(gcloud secrets versions access' in DOC
     assert "read -rs" in DOC
+
+
+def test_step_1_sets_every_variable_later_steps_use() -> None:
+    # Step 1 is pasted again after a Cloud Shell restart, so it must set them all.
+    step1 = DOC.split("## 1. Start the shell", 1)[1].split("## 2.", 1)[0]
+    for name in ("PROJECT_ID", "PROJECT_NUMBER", "REGION", "DEPLOY_SA"):
+        assert f"\n{name}=" in step1, name
+        assert f"${name}" in DOC.split("## 2.", 1)[1] or f'"${{{name}}}"' in DOC, name
