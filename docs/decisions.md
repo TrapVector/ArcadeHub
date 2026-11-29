@@ -324,3 +324,12 @@ Format:
 - **Alternatives:** `StaticTokenVerifier` or a FastMCP auth provider; a Starlette app mounting FastMCP (needs lifespan wiring; not needed until webhooks arrive); CRLF line endings; microsecond timestamps.
 - **Who:** Claude (M1 task 3)
 - **Revisit if:** webhooks (task 8) share the service: they need paths outside the bearer check, so the middleware moves to wrap only `/mcp`.
+
+## 2026-11-29 — Task 3: Jeff's answers on the PR's "For you" items
+- **Context:** The two "For you" items on [PR #6](https://github.com/TrapVector/ArcadeHub/pull/6) ([Tour 3](https://github.com/TrapVector/ArcadeHub/pull/6#discussion_r4732506291) and "Later").
+- **Decision:**
+  - Timestamps in tool results are written to the second, in UTC with `Z`. Sub-second precision (for example on till `sold_at`) isn't shown.
+  - When webhooks share the service (task 8), the bearer-token middleware wraps `/mcp` only, so webhook paths are checked by their own signatures (R7.1).
+- **Alternatives:** microsecond timestamps; a separate service for webhooks.
+- **Who:** Jeff
+- **Revisit if:** a question ever needs ordering within the same second.
