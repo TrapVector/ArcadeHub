@@ -1,0 +1,9 @@
+# Only what the image needs: Dockerfile COPYs pyproject.toml, uv.lock, README.md,
+# src/ and migrations/. Everything else stays out, real exports and .env above all.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!migrations/
+**/__pycache__
