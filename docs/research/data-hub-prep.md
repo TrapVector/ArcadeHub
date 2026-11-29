@@ -237,4 +237,8 @@ Done when:
 
 If this proves useful over M1, extract it into the seed's `templates/docs/workflow.md` and `templates/CLAUDE.md` (see §12).
 
-Needs (before M1 task 1): the Claude GitHub App on the repo with permission to comment on pull requests; `gh` available in the cloud environment. Check how tour comments are attributed (app or user) on the first PR. Jeff's replies and approvals appear under his own account either way, which is the evidence that matters.
+Needs (before M1 task 1): the Claude GitHub App on the repo with permission to comment on pull requests; `gh` available in the cloud environment.
+
+**Attribution (found on PR #1, 29 Nov 2026):** PRs and comments made from Claude Code sessions appear under Jeff's account (`TrapVector`), not a bot. So every comment Claude writes **starts with a `🤖 Claude:` label** (the tour, replies, reflection notes), and Jeff's own comments carry no label. That keeps the record honest about who said what, which is the point of it.
+
+**Tooling note:** GitHub GraphQL isn't available from Claude Code sessions, so `gh pr create` fails. Use the REST API: `gh api repos/{owner}/{repo}/pulls` to open PRs, `.../pulls/{n}/reviews` for the tour, and the session's `.../pulls/{n}/ccr/review_threads` and `.../ccr/comments/{id}/resolve` routes for threads.
