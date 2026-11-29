@@ -14,6 +14,7 @@ from typing import Protocol
 class Secret(StrEnum):
     MCP_TOKEN = "ARCADEHUB_MCP_TOKEN"
     READER_DATABASE_URL = "ARCADEHUB_READER_DATABASE_URL"
+    CONTEXT_DATABASE_URL = "ARCADEHUB_CONTEXT_DATABASE_URL"
 
 
 class MissingSecretError(Exception):

@@ -386,3 +386,17 @@ Format:
 - **Alternatives:** `rows=1` for a confirmation; a `superseded` flag on `v_annotations` (schema v1.1); an optional `corrects` parameter on `add_annotation` (contract v1.1).
 - **Who:** Jeff (all answers); Claude (drafts and recommendations)
 - **Revisit if:** Claude, reading notes back, gets confused by an uncorrected and a corrected note on the same dates.
+
+## 2026-11-29 — Task 4: implementation choices
+- **Context:** Details task 4 leaves open (decide and log).
+- **Decision:**
+  - The write tools connect with a third secret, `ARCADEHUB_CONTEXT_DATABASE_URL` (a login role in `arcadehub_context`, already part of `db-urls` in `docs/before-you-start.md`). The server refuses to start, naming the variable, if it's unset. Task 5 must set it on the Cloud Run service.
+  - `date_from` and `date_to` are typed as dates, so the tool schema says `"format": "date"`; a malformed date gets FastMCP's validation error, as a non-integer `max_rows` does (task 3a). `period` is a plain string, not an enum, so a bad value gets the agreed `bad_request` line.
+  - Every write goes to unit `hemel` (the only `dim_unit` row); the tools take no unit argument.
+  - Rule 11's "over 3 years": `date_to` later than the same calendar day three years after `date_from` (29 February counts from 28 February). Exactly three years is allowed.
+  - "Supersedes" lists an earlier entry when it was the latest entry on at least one of the new entry's dates, so an entry that had already lost all those dates isn't listed again. "In full" means it no longer wins on any date; otherwise the shared dates are its dates within the new range. Worked out in `core/context.py`, in ID order, from every earlier entry read through `v_school_periods` after the insert, in the same transaction, under an advisory lock so two calls can't miss each other.
+  - A write is one transaction with the 15-second statement timeout, committed on success. A confirmation is built by `core/results.format_confirmation`, so its `#` lines can't drift from the other tools'.
+  - The test login-role fixtures share one helper; `context_url` joins `reader_url` in `tests/conftest.py`.
+- **Alternatives:** a single database URL for both roles (the read tools would then run as a role that can write); an enum for `period` (FastMCP's own error text); checking the 3-year rule as 1,096 days.
+- **Who:** Claude (M1 task 4)
+- **Revisit if:** a second site arrives (the tools then need a unit); the school-period table grows past a few hundred entries (the supersede report reads all of them).
