@@ -220,3 +220,10 @@ Format:
 - **Alternatives:** the business's own domain (likely not verifiable); a new domain (a cost, for no benefit).
 - **Who:** Jeff (domain); Claude (steps, from web search; to confirm against Google's docs in M2)
 - **Revisit if:** the review rejects the portfolio domain as not matching the business.
+
+## 2026-11-29 — Cloud project stays outside the franchise organization
+- **Context:** Jeff's Google Ads account belongs to his `continuearcades.com` Google account, in an organization the franchise administers, not Jeff. The ArcadeHub Cloud project was created, by accident, on Jeff's personal account. Under the franchise organization, its admins would have full technical access and control over the project (logs, secrets, data pipeline), org policies could block the public connector endpoint, and the project would go with the company account. That conflicts with D2 (not shared with the franchise).
+- **Decision:** Keep the ArcadeHub Cloud project on Jeff's personal Google account, with no organization, billed to the business card through a billing account Jeff controls. Google Ads access is granted by OAuth consent, signed in with Jeff's `continuearcades.com` account, read-only. Brand verification uses `trapvector.com`, which is Jeff's.
+- **Alternatives:** Recreate the project under `continuearcades.com` (gives franchise admins access and control).
+- **Who:** Jeff (organization ownership facts; keep the personal-account project); Claude (recommendation)
+- **Revisit if:** the franchise's Workspace admins block the company account from authorizing third-party apps (then ask them to allow ArcadeHub, or revisit); or Jeff's role in the organization changes.

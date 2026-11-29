@@ -7,7 +7,8 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 ## Do now (long lead times)
 
 - [ ] **Apply for Google Ads API Basic access** (needed in M2, but reviews take about 5–10 business days). Since September 2026 access levels sit on the Google Cloud project: no developer token and no manager account needed. Steps as found by web search on 2026-11-29 (Google's developer site wasn't reachable from the session):
-  - [x] Google Cloud project `ArcadeHub` created and the Google Ads API enabled (Jeff, 2026-11-29).
+  - [x] Google Cloud project `ArcadeHub` created on Jeff's personal Google account (no organization), and the Google Ads API enabled (Jeff, 2026-11-29). Keep it there: see `docs/decisions.md`, 2026-11-29, "Cloud project stays outside the franchise organization".
+  - [ ] Ask the franchise's Workspace admins whether your `continuearcades.com` account may authorize a third-party app (ArcadeHub) for read-only Google Ads access, or whether they need to allow it. Needed before the M2 Google Ads task; asking early avoids a late block.
   - [ ] Check the level: APIs & Services → Google Ads API → **Overview**. It should show **Explorer**. Explorer already allows 2,880 operations a day on production accounts, which may be enough for read-only reporting; the M2 task checks.
   - [ ] Verify `trapvector.com` in Google Search Console as a **Domain** property (DNS TXT record), with the Google account that owns the Cloud project. It covers all subdomains.
   - [ ] Publish `https://arcadehub.trapvector.com` (public, no login; names "ArcadeHub"; says it's built and run by Jeff for Continue Arcades Hemel and reads only that business's own Ads account, read-only; links the privacy policy) and `https://arcadehub.trapvector.com/privacy`.
@@ -26,7 +27,7 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 ## Before specific tasks
 
 - [ ] **After task 1 — require the `check` status.** Settings → Branches (or Rules) → the rule for `main` → require status checks to pass → add `check`. *Check:* a PR with a failing check can't be merged.
-- [ ] **Before task 5 — Google Cloud project with billing.** A project for ArcadeHub on the business's billing account (Console → New project; Billing → link account). *Check:* Billing shows the project linked.
+- [ ] **Before task 5 — billing on the ArcadeHub project.** The project already exists on your personal Google account. Create a billing account there paid with the business card (Billing → Create account), and link the project to it. Don't move the project into the `continuearcades.com` organization. *Check:* Billing shows the project linked.
 - [ ] **Before task 5 — budget alert.** Billing → Budgets & alerts → create a budget for the project of £10 a month, with alerts at 50% and 100% to your email. *Check:* the budget lists the project.
 - [ ] **Before task 5 — Neon account and project.** Sign up at neon.com (free, no card), create a project in AWS Europe (London), Postgres at its default major version. Task 5 tells you which connection strings to copy into Secret Manager. *Check:* the project's dashboard opens.
 - [ ] **Before task 5 — run the setup commands task 5 gives you.** Task 5 writes `docs/deploy.md` with the exact `gcloud` commands (enable APIs, create the service account, Workload Identity Federation for GitHub Actions, create the secrets) and you run them in Cloud Shell. Claude can't run them: it has no access to your Google account. *Check:* the commands' check steps in `docs/deploy.md`.
