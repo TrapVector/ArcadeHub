@@ -105,3 +105,10 @@ def database_url(pg_admin_url: str) -> Iterator[str]:
     """A fresh, empty database for this test run, dropped afterwards."""
     with fresh_database(pg_admin_url) as url:
         yield url
+
+
+@pytest.fixture
+def empty_database_url(pg_admin_url: str) -> Iterator[str]:
+    """A fresh, empty database for one test, dropped afterwards."""
+    with fresh_database(pg_admin_url) as url:
+        yield url
