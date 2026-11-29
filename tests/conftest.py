@@ -138,18 +138,32 @@ def db(migrated_database_url: str) -> Iterator[psycopg.Connection]:
             conn.rollback()
 
 
-@pytest.fixture(scope="module")
-def reader_url(migrated_database_url: str) -> Iterator[str]:
-    """A login role in the MCP read group (as task 5 will create in Neon), synthetic password."""
-    role, password = f"arcadehub_test_reader_{secrets.token_hex(4)}", secrets.token_hex(16)
-    with psycopg.connect(migrated_database_url, autocommit=True) as conn:
+@contextmanager
+def _login_in_group(admin_url: str, group: str) -> Iterator[str]:
+    """A login role in a group role (as task 5 will create in Neon), synthetic password."""
+    role, password = f"{group}_test_{secrets.token_hex(4)}", secrets.token_hex(16)
+    with psycopg.connect(admin_url, autocommit=True) as conn:
         conn.execute(
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE arcadehub_reader").format(
-                sql.Identifier(role), sql.Literal(password)
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE {}").format(
+                sql.Identifier(role), sql.Literal(password), sql.Identifier(group)
             )
         )
     try:
-        yield psycopg.conninfo.make_conninfo(migrated_database_url, user=role, password=password)
+        yield psycopg.conninfo.make_conninfo(admin_url, user=role, password=password)
     finally:
-        with psycopg.connect(migrated_database_url, autocommit=True) as conn:
+        with psycopg.connect(admin_url, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+@pytest.fixture(scope="module")
+def reader_url(migrated_database_url: str) -> Iterator[str]:
+    """A login role in the MCP read group."""
+    with _login_in_group(migrated_database_url, "arcadehub_reader") as url:
+        yield url
+
+
+@pytest.fixture(scope="module")
+def context_url(migrated_database_url: str) -> Iterator[str]:
+    """A login role in the context-write group (add_annotation, set_school_period)."""
+    with _login_in_group(migrated_database_url, "arcadehub_context") as url:
+        yield url
