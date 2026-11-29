@@ -45,13 +45,13 @@ Non-goals:
 - No multi-franchisee accounts or sharing.
 - No customer-level personal data: customer names and emails are dropped at ingest. Only counts, amounts and times are kept.
 
-## 4. Core behaviour
+## 4. Core behavior
 
 ### Terms
 
 - **Unit:** one arcade site. Today there's one, Continue Arcades Hemel. Every stored row carries a `unit_id`, so a second site would be a filter, not a migration.
 - **Source:** one platform feed, such as `meta_page`, `instagram`, `meta_ads`, `beyonk`, `goodtill`, or `calendar`. Each source is one module behind one interface.
-- **Business date:** the calendar date in Europe/London that a fact belongs to.
+- **Business date:** the date in Europe/London that a fact belongs to. For marketing and organic data it's the platform's calendar day. For till sales and bookings the business day runs 04:00 to 04:00 (R2.5).
 - **Sync run:** one execution of one source's ingest, recorded in `sync_log`.
 - **Trailing window:** the recent days each incremental run re-pulls, to pick up restated or late data. Default 28 days, set per source.
 - **Raw payload:** an API response or import file exactly as received, minus personal data (R9.1), kept for re-derivation.
@@ -77,12 +77,14 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R2.2** The platform account's own time zone is recorded per account. If it isn't Europe/London, `catalogue` reports the mismatch as a caveat.
 - **R2.3** Days when the clocks change have 23 or 25 hours. Sales in the repeated or skipped hour land on the correct business date.
 - **R2.4** All "now" and "today" values come from an injectable clock, so tests can fix the date.
+- **R2.5** A till sale or booking sale made between 00:00 and 03:59 Europe/London belongs to the previous business date. The cut-off applies to `sold_at` only; a booking's `session_at` keeps its own date and time. Marketing and organic data aren't shifted, because platforms only report whole calendar days.
 
 ### 4.3 Money
 
 - **R3.1** Money is stored in GBP, as exact decimals, never floats.
 - **R3.2** Every money column states its VAT treatment (net or gross) in its name or definition. Ad spend and net takings are never added to or compared with gross figures without the tool saying so.
 - **R3.3** If a source reports a currency other than GBP, the run fails for that account with a clear error. Conversion is out of scope.
+- **R3.4** Until confirmed against the exports (O2), "net revenue" in the Beyonk and SumUp exports is treated as ex-VAT, and the `catalogue` caveat says this is unconfirmed.
 
 ### 4.4 Metrics
 
@@ -93,11 +95,13 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 
 ### 4.5 Takings and bookings
 
-- **R5.1** In M1, takings and bookings arrive by CSV import of the existing Beyonk and SumUp exports, through a command-line import. The file formats are contracts (see stage 4 contract docs).
+- **R5.1** In M1, takings and bookings arrive by CSV import of the existing Beyonk and SumUp exports, through a command-line import. The file formats are contracts, written from real exports in the M1 import task (O5).
 - **R5.2** Importing the same file twice, or two files with overlapping dates, never creates duplicate sales or bookings. Each row is identified by the source's own transaction or order ID.
 - **R5.3** A booking has two dates: `sold_at` (when it was bought) and `session_at` (when the visit is). Questions "by sale date" and "by session date" give distinct answers. A tool that groups bookings by date requires one of the two to be chosen.
 - **R5.4** An import that contains invalid rows imports nothing, and lists the row numbers and reasons. It never reports a real value; it gives the row number and the column.
 - **R5.5** (M2) A webhook replay or duplicate delivery never creates a duplicate sale or booking.
+- **R5.6** Takings are always reported split by source (till, bookings). Any total across sources carries a caveat: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction, so they may appear in both, until the investigation in O4 settles how to detect them.
+- **R5.7** Refunds and cancellations are imported from the exports (O3). Totals are net of them.
 
 ### 4.6 Calendar
 
@@ -152,7 +156,7 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 ### 5.3 Scheduled jobs
 
-Cloud Scheduler triggers one `hub sync <source>` job per API source, daily. Each is its own job execution, so one failure doesn't block the others (R1.6).
+Cloud Scheduler triggers one `hub sync <source>` job per API source, daily at 05:00 Europe/London. Each is its own job execution, so one failure doesn't block the others (R1.6).
 
 ### 5.4 Webhooks (M2)
 
@@ -218,15 +222,16 @@ Stored in Postgres (Neon), in one database:
 
 Numbered for good (O1, O2, …); numbers are never reused. Resolved questions are struck through with the date and where the answer went. Unresolved ones say which milestone they block.
 
-- **O1. Business day.** Does the arcade ever trade after midnight? Is a sale's business date simply its Europe/London calendar date? Recommendation: yes, the calendar date. Blocks: M1.
-- **O2. VAT and the "net" columns.** Are the Beyonk and SumUp "net revenue" columns (column O) ex-VAT? Are they after refunds and fees? What figure should "takings" mean by default in answers? Recommendation: net ex-VAT after refunds, if the exports allow it. Blocks: M1.
-- **O3. Refunds and cancellations.** How do refunds, voids and cancelled bookings appear in each export: negative rows, a status column, or missing? Blocks: M1.
-- **O4. Double counting.** Is any Beyonk booking also rung through the till, or paid on the SumUp terminal, so that it appears in both exports? Blocks: M1.
-- **O5. Row identity.** Does each export have a unique transaction or order ID column (R5.2)? If not, what identifies a row? Blocks: M1 (contract docs, stage 4).
-- **O6. Daily sync time.** When should the daily runs happen? Recommendation: 05:00 Europe/London, so yesterday is complete before your morning. Blocks: M1.
-- **O7. Meta assets.** Is it exactly one Facebook Page, one Instagram account and one ad account? Blocks: M1.
+- ~~**O1. Business day.**~~ Resolved 2026-11-29: the arcade sometimes trades after midnight at late events. Takings use a 04:00 cut-off (R2.5).
+- ~~**O2. VAT and the "net" columns.**~~ Resolved 2026-11-29 for M1: net revenue is taken as ex-VAT (R3.4). Confirming it against the exports is part of the M1 import task.
+- **O3. Refunds and cancellations.** Jeff (2026-11-29): they appear in the export data. Still open: exactly how they appear (negative rows, status column), found from real exports in the M1 import task. See also O13. Blocks: M1 import task.
+- ~~**O4. Double counting.**~~ Resolved 2026-11-29 for M1: in-person Beyonk bookings are sometimes paid through the till as a custom MISC transaction. Staff are meant to write "Party" in a free-text field, but don't always, so it can't be relied on. Interim rule R5.6. How the booking appears in Beyonk is unknown: the M1 import task investigates on a sample period and proposes a detection rule (new question if needed).
+- ~~**O5. Row identity.**~~ Resolved 2026-11-29: Jeff believes each export has a unique ID column. The exact columns are recorded from real exports in the M1 import task, as a CSV contract doc (DRAFT until Jeff approves). Real rows never go in the repo.
+- ~~**O6. Daily sync time.**~~ Resolved 2026-11-29: 05:00 Europe/London (§5.3).
+- ~~**O7. Meta assets.**~~ Resolved 2026-11-29: one Facebook Page, one Instagram account, one ad account. The schema still keys by account (§6).
 - **O8. Content history.** For posts, keep only the latest metrics, or a daily snapshot for each post's first few weeks (shows how a post grew)? Recommendation: daily snapshots for 28 days after publishing, then latest only. Blocks: M1.
 - **O9. Instagram stories.** Story insights are only available for a short time after posting (*check at build time*). Do you post stories, and do you want their metrics? Capturing them needs a job that runs several times a day. Blocks: M1.
 - **O10. School terms source.** Hertfordshire term dates: should you maintain the file (owned content), or Claude from the county's published dates, with you checking? Bank holidays would come from GOV.UK's published list. Blocks: M1.
 - **O11. Default trailing window.** Is 28 days right for Meta, or should it match the ad account's attribution setting? Blocks: M1 (can be decided in the Meta task).
 - **O12. Bulk export tool (D11).** Deferred until a real need appears. Blocks: none yet.
+- **O13. Refund dating.** When a sale is refunded on a later day, does the refund reduce takings on the refund's date or on the original sale's date? Recommendation: the refund's date (matches cash in the till, and the past doesn't change), with the original date kept so either view is possible. Blocks: M1 import task.

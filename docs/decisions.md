@@ -74,3 +74,17 @@ Format:
 - **Alternatives:** Partial CSV imports that skip bad rows (rejected: silent gaps in takings); currency conversion (out of scope).
 - **Who:** Claude (milestone 0, stage 3)
 - **Revisit if:** Jeff wants a different CLI name or behavior in review.
+
+## 2026-11-29 — Spec review, round 1 (part 1): O1–O7
+- **Context:** Jeff's answers to the first two batches of round 1.
+- **Decision:**
+  - O1: the arcade sometimes trades after midnight at late events. Takings use a 04:00 business-day cut-off (R2.5); marketing data stays on platform calendar days.
+  - O2: "net revenue" is taken as ex-VAT for M1 (R3.4), to be confirmed against exports in the M1 import task.
+  - O3: refunds and cancellations appear in the exports; how exactly is found in the M1 import task. New O13 on refund dating.
+  - O4: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction; the "Party" free-text note is unreliable. Interim rule R5.6 (report by source, caveat on cross-source totals). M1 import task investigates.
+  - O5: each export is believed to have a unique ID column. Exact columns are recorded in a CSV contract doc during the M1 import task, from real exports, without real rows in the repo.
+  - O6: daily syncs at 05:00 Europe/London.
+  - O7: one Facebook Page, one Instagram account, one ad account.
+- **Alternatives:** O1: calendar date only (doesn't fit late events). O6: just after close; twice a day.
+- **Who:** Jeff (spec review round 1); rule wording: Claude
+- **Revisit if:** the O4 investigation finds a reliable way to match MISC till sales to bookings.
