@@ -193,3 +193,15 @@ Format:
 - **Alternatives:** Meta first, before the sync machinery (riskier: two hard things in one task); `metrics` before the data exists (tests only on fixtures, so it's later instead).
 - **Who:** Claude (draft for Jeff's review)
 - **Revisit if:** Jeff's review changes order or size.
+
+## 2026-11-29 — Milestone 0, stage 9: M1 plan agreed
+- **Context:** Jeff's review of the M1 plan draft.
+- **Decision:**
+  - Order kept. Task 3 split into 3 (auth, result format, end-to-end harness) and 3a (`catalogue`, `query`); task 6 split into 6 (contracts and import) and 6a (refunds, VAT and MISC investigation, through the connector's `query` tool, never by reading files). Thirteen tasks.
+  - Agreed now: package `arcadehub`, CLI `hub` (task 1); Cloud Run `europe-west2` and Neon AWS Europe, both London (task 5).
+  - Every task's Done when agreed as drafted.
+  - Atomic commits (Jeff): each task is a sequence of small, self-contained commits, each passing `make check`, listed in the draft PR first. The review path and tour follow the commit history with a light narrative, instead of a file-by-file walk (`docs/workflow.md`).
+  - Models (Jeff; replaces the stage 6 "strongest model throughout" entry): model and effort match each task's complexity, which in practice means Opus for most work here.
+- **Alternatives:** Meta organic before import; keeping 3 and 6 whole.
+- **Who:** Jeff (splits, answers, commit rule, model rule); Claude (split boundaries)
+- **Revisit if:** a task still runs past one review sitting; split it further as `Na`.

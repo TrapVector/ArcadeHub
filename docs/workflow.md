@@ -7,7 +7,7 @@ How work is planned, run and reviewed on this project. `CLAUDE.md` holds the rul
 1. **Plan.** Each milestone in `docs/roadmap.md` gets a plan in `docs/plan.md`: numbered tasks, each one session's work, each with **Done when**.
 2. **Start.** Jeff starts a cloud session per task: "Do task N from docs/plan.md". For work not in the plan, a brief from `docs/task-brief-template.md`. GitHub issues (`sync-failure`, `upstream-change`, see spec §4.10) are worked the same way: "Fix issue N".
 3. **Ask first.** The session reads the docs, asks every question on the task's **Ask first** list (plus anything the spec leaves open) in one batch, and logs the answers.
-4. **Build.** The session works unattended: branch, code, tests, `make check`, WIP commits every hour, a draft PR.
+4. **Build.** The session works unattended, as a sequence of atomic commits (below): branch, code, tests, `make check`, a draft PR.
 5. **Reflect and tour.** Before handing over, the session runs one reflection pass and posts a review tour on the PR (below).
 6. **Review.** Jeff reviews in GitHub: the PR description's review path, then the tour comments, replying in the threads. The diff is there for anything the tour points at. Feedback goes back in the same session or as a PR comment; the session watches the PR, fixes CI, and answers threads.
 7. **Merge.** Jeff merges when satisfied. Claude never merges.
@@ -22,6 +22,16 @@ How work is planned, run and reviewed on this project. `CLAUDE.md` holds the rul
 - **Contracts before consumers.** The schema (`docs/schema.md`) and tool interface (`docs/mcp-api.md`) are agreed before the tasks that use them.
 - **Fail in check.** For every rule a task adds, ask how a mistake could be made to fail `make check` (a test, a lint rule, a type, a validator), and do that.
 - **Milestones end with an exit check**: measurable, with a go/no-go if the next milestone depends on it.
+
+## Atomic commits
+
+Each task is built as a sequence of small, self-contained commits, so every step towards done can be understood and verified on its own, and the review can follow the history.
+
+- **One step per commit.** A commit does one thing (a contract change, a pure rule with its tests, a client, a tool, wiring) and says what and why in its message. Tests come in the same commit as the behavior they prove.
+- **Each commit passes `make check`.** No "fix tests" or "fix lint" commits after the fact; if a step breaks something, fix it before committing.
+- **Plan the steps first.** Before building, the session lists its intended commits in the draft PR description. They're the skeleton of the review tour. The list can change as work goes; the description is updated.
+- **Commit and push at least every hour.** Steps are sized to land within an hour. If one can't, push it as a commit whose message starts `WIP:` and finish it in the next commit; the tour says so. History is never rewritten once pushed (no force-push).
+- **Reflection fixes are their own commits** (`Reflection fix: …`), so the history shows what review caught.
 
 ## Reflection pass and review tour
 
@@ -41,9 +51,9 @@ Every task PR gets an over-the-shoulder review tour written by Claude, so Jeff's
 - Fix what's found **in its own commit** (`Reflection fix: …`), so the history shows what the review caught.
 - Anything found but not fixed (out of scope, needs Jeff's decision) becomes a "For you" item.
 
-**1. PR description** (`.github/pull_request_template.md`): what changed and why; the spec rules and decisions it implements; check results; the reflection summary ("Reflection: 2 mismatches found and fixed, 1 open"); and a **review path**: the files in reading order, one line each on why.
+**1. PR description** (`.github/pull_request_template.md`): what changed and why; the spec rules and decisions it implements; check results; the reflection summary ("Reflection: 2 mismatches found and fixed, 1 open"); and a **review path**: the commits in order, each with a line of narrative on how that step works and how it was verified. The review path follows the commit history; it doesn't re-describe the diff.
 
-**2. Inline tour comments.** One review with event `COMMENT` (not approve or request changes), posted with `gh api repos/TrapVector/ArcadeHub/pulls/{n}/reviews` and a `comments` array. Each comment is anchored to the lines it's about and numbered `Tour 3/9`. Each says:
+**2. Inline tour comments.** Kept light: the commit history carries the structure, and comments add only what the code and commit messages don't say. One review with event `COMMENT` (not approve or request changes), posted with `gh api repos/TrapVector/ArcadeHub/pulls/{n}/reviews` and a `comments` array. Each comment is anchored to the lines it's about, numbered `Tour 3/9`, and naming the commit it belongs to. Each says, briefly:
 - **What:** the change, in a sentence.
 - **Why:** the reason, linking the spec rule or decision.
 - **Trade-off:** what was given up, or the alternative considered.
@@ -51,7 +61,7 @@ Every task PR gets an over-the-shoulder review tour written by Claude, so Jeff's
 - **Found** (where it applies): a mismatch the reflection caught, and the fix commit, or why it's left open.
 - **For you:** a specific question or decision, where there is one. No filler questions.
 
-**3. Default reading order** (outside in, from intent to plumbing): docs and spec changes; contracts (schema, migrations, Pydantic models); pure logic (normalization, rules); edges (API clients, DB access, MCP tools); wiring and config; tests (read last, as evidence the rules hold); CI and tooling.
+**3. Reading order is the commit order.** So sessions order their commits outside in, from intent to plumbing, wherever the work allows: docs and spec changes; contracts (schema, migrations, Pydantic models); pure logic with its tests; edges (API clients, DB access, MCP tools); wiring and config; CI and tooling.
 
 **4. Threads.** Jeff replies in the threads, uses GitHub suggestions for small fixes, and approves or requests changes as the formal decision. Claude answers each thread, pushes fixes that reference the comment ("Addresses Tour 4"), and resolves a thread only after Jeff agrees.
 
@@ -92,7 +102,7 @@ Spec review is not a numbered task, so it uses the session's assigned branch.
 
 ## Models and effort
 
-The strongest available model for every task session: tasks sit on tricky ground (idempotency, time zones, auth, fast-moving APIs), and rework costs more than tokens. A lighter model is fine for routine doc-only fixes. Say it when starting the session.
+Model and effort are chosen to match each task's complexity, not set to the maximum by default. Most tasks here sit on tricky ground (idempotency, time zones, auth, fast-moving APIs, contracts), where rework costs more than tokens, so in practice that's Opus for most work. Routine changes (doc fixes, a small issue with an obvious fix) can use a lighter model and lower effort. Say it when starting the session.
 
 ## Prompts worth keeping
 

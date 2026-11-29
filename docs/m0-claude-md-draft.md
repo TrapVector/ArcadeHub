@@ -51,7 +51,7 @@ make check                   # lint + types + test + e2e + secrets: the definiti
 
 - Branch names: numbered plan tasks use `m<milestone>/<task-number>-<short-name>` from the latest `main` (standing permission from Jeff; don't ask). GitHub issues use `fix/<issue-number>-<short-name>`. Everything else uses the session's assigned branch.
 - After opening the PR, subscribe to it, keep it green, and answer Jeff's review threads (`docs/workflow.md`).
-- Before handing over: one reflection pass, then the review tour (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`.
+- Build as a sequence of atomic commits, each passing `make check`, listed in the draft PR first (`docs/workflow.md`). Before handing over: one reflection pass, then the review tour, which follows the commit history (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`.
 - Final message: what changed, the PR link, the `make check` summary lines, the review path with links to each tour comment, and anything Jeff needs to decide.
 
 ## Definition of done additions
