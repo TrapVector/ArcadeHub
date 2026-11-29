@@ -66,3 +66,16 @@ def test_unexpected_errors_are_masked() -> None:
 def test_server_reports_the_contract_version() -> None:
     mcp = build_server(reader_database_url="synthetic", clock=FixedClock(NOW), check_database=_ok)
     assert mcp.version == CONTRACT_VERSION == "arcadehub-tools/DRAFT"
+
+
+def test_ping_description_is_the_agreed_wording() -> None:
+    mcp = build_server(reader_database_url="synthetic", clock=FixedClock(NOW), check_database=_ok)
+
+    async def go() -> dict[str, str | None]:
+        async with Client(mcp) as client:
+            return {t.name: t.description for t in await client.list_tools()}
+
+    assert asyncio.run(go()) == {
+        "ping": "Checks that ArcadeHub and its database can be reached. "
+        "Returns one row: status ok and the server time in UTC."
+    }

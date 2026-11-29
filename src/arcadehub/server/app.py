@@ -16,6 +16,13 @@ from arcadehub.server.auth import BearerAuthMiddleware
 CONTRACT_VERSION = "arcadehub-tools/DRAFT"
 MCP_PATH = "/mcp"
 
+# Wording agreed with Jeff (docs/decisions.md, task 3). Passed as description= so the
+# text Claude sees is exactly this, with no docstring line breaks.
+PING_DESCRIPTION = (
+    "Checks that ArcadeHub and its database can be reached. "
+    "Returns one row: status ok and the server time in UTC."
+)
+
 DATABASE_UNAVAILABLE = ToolCallError(
     "unavailable", "the ArcadeHub database can't be reached right now. Try again in a few minutes."
 )
@@ -31,10 +38,8 @@ def build_server(
     # "Error calling tool", never its text (which could hold connection details).
     mcp = FastMCP("ArcadeHub", version=CONTRACT_VERSION, mask_error_details=True)
 
-    @mcp.tool
+    @mcp.tool(description=PING_DESCRIPTION)
     def ping() -> str:
-        """Checks that ArcadeHub and its database can be reached.
-        Returns one row: status ok and the server time in UTC."""
         try:
             check_database(reader_database_url)
         except DatabaseUnavailableError:
