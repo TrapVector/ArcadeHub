@@ -256,3 +256,10 @@ Format:
 - **Alternatives:** summarizing the findings in the PR description only (the earlier practice).
 - **Who:** Jeff (PR #3 feedback); wording: Claude
 - **Revisit if:** the reports get long enough to drown the tour.
+
+## 2026-11-29 — Live with the `UV_NATIVE_TLS` deprecation warning in cloud sessions
+- **Context:** In cloud sessions every `uv` command, including each step of `make check`, warns that `UV_NATIVE_TLS` is deprecated and to use `UV_SYSTEM_CERTS`. The variable isn't set by the repo, the setup script or the `arcadehub` environment's variables. Claude Code's managed proxy file, `/etc/profile.d/ccr-agent-proxy-ca.sh`, sets it to `true` whenever it's empty. Adding `UV_SYSTEM_CERTS` doesn't stop the warning, and an empty `UV_NATIVE_TLS` gets reset. `uv` doesn't need either variable here: it trusts the proxy's certificate through `SSL_CERT_FILE` (checked with uv 0.11.32). CI never sets it.
+- **Decision:** Leave it. The warning is known and harmless. Sessions shouldn't report it as a problem or propose changes for it.
+- **Alternatives:** `unexport UV_NATIVE_TLS` in the `Makefile` (hides it from `make` only, and patches around a platform quirk); editing the managed file from the setup script (Claude Code owns that file and may rewrite it).
+- **Who:** Jeff (decision); Claude (investigation)
+- **Revisit if:** `uv` stops working in cloud sessions because of this variable, or the platform's file switches to `UV_SYSTEM_CERTS` (then strike through this entry).
