@@ -35,10 +35,10 @@ uv sync                      # install dependencies
 make fmt                     # format and auto-fix lint
 make lint                    # ruff check + ruff format --check
 make types                   # mypy --strict
-make test                    # pytest: unit, contract (synthetic fixtures) and database tests
+make test                    # pytest: unit, contract (synthetic fixtures), lint-rule and database tests
 make e2e                     # starts the MCP server locally and drives it with a real MCP client over HTTP
 make secrets                 # gitleaks
-uv run hub --help            # the CLI: import, sync, backfill, rebuild, migrate
+uv run hub --help            # the CLI; subcommands arrive with their tasks: import, sync, backfill, rebuild, migrate
 make check                   # lint + types + test + e2e + secrets: the definition of done
 ```
 
@@ -63,7 +63,7 @@ Work runs as one cloud session per task, started by Jeff with a prompt like "Do 
 - If the task's plan entry has an **Ask first** list, ask all of it at the start, in one batch, before building. Record the answers in `docs/decisions.md`.
 - Build as a sequence of atomic commits, each passing `make check`, with the intended steps listed in the draft PR description first (`docs/workflow.md`). Commit and push at least every hour.
 - Open one PR per task with the REST API (`gh api repos/TrapVector/ArcadeHub/pulls`; `gh pr` doesn't work here), using `.github/pull_request_template.md`, as a draft until `make check` passes.
-- Before handing over: merge the latest `main` into the branch and re-run `make check`; run one reflection pass; post the review tour, which follows the commit history (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`, because it posts under Jeff's account.
+- Before handing over: merge the latest `main` into the branch and re-run `make check`; run one reflection pass and post its report on the PR in full, with what happened to each finding; post the review tour, which follows the commit history (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`, because it posts under Jeff's account.
 - After the PR is open, watch it: keep it green, and answer Jeff's review threads.
 - Your final message: what changed, the PR link, the `make check` summary lines, the review path with links to each tour comment, and anything Jeff needs to decide.
 - If something you need is unreachable (a docs host, a package, a secret, a tool), say exactly what's missing in your first message and stop. Don't substitute, mock or work around it.

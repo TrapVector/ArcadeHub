@@ -12,7 +12,7 @@
 
 ## Reflection
 
-<!-- "Reflection: no mismatches", or "Reflection: N mismatches found and fixed (commits …), M open (For you below)". -->
+<!-- "Reflection: no mismatches", or "Reflection: N mismatches found and fixed (commits …), M open (For you below)". Link the PR comment holding the reviewer's full report. -->
 
 ## Checks
 
