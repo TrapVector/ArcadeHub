@@ -263,3 +263,15 @@ Format:
 - **Alternatives:** `unexport UV_NATIVE_TLS` in the `Makefile` (hides it from `make` only, and patches around a platform quirk); editing the managed file from the setup script (Claude Code owns that file and may rewrite it).
 - **Who:** Jeff (decision); Claude (investigation)
 - **Revisit if:** `uv` stops working in cloud sessions because of this variable, or the platform's file switches to `UV_SYSTEM_CERTS` (then strike through this entry).
+
+## 2026-11-29 — Task 2: Jeff's answers on the schema draft
+- **Context:** Task 2's Ask first: Jeff reviewed the DRAFT `docs/schema.md` ([PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)) before any migration was written.
+- **Decision:**
+  - The draft is agreed as a whole, including the money definitions: `spend_gbp` ex-VAT as reported; `amount_net_gbp` ex-VAT (unconfirmed, R3.4); `amount_gross_gbp` inc-VAT when given; `conversion_value_gbp` as reported; refunds negative (task 6 confirms).
+  - The school period isn't stored in `dim_calendar`: `v_calendar` works it out when read from `school_periods` (latest entry wins, `unknown` when none), so `set_school_period` shows straight away and the context role never writes the calendar. R6.1's wording changed to match.
+  - A post's or story's lifetime reach is stored with its metrics (`fact_content`, `fact_content_snapshot`), not in `fact_reach_period`, and is never added across items. R4.1 now says so.
+  - Tables beyond spec §6: `dim_unit`, `dim_source`, `dim_account`, `dim_campaign`, `dim_ad_group`, `dim_ad`. M1 source names: `bank_holidays`, `meta_page`, `instagram`, `meta_content`, `instagram_stories`, `meta_ads`, `beyonk`, `sumup`.
+  - `hub migrate` reads `ARCADEHUB_DATABASE_URL`, never prints it, and uses the output wording drafted in the session (recorded in the PR description).
+- **Alternatives:** storing the school period in `dim_calendar` and regenerating it (needs the context role to write the calendar); content reach in `fact_reach_period` with a row per post per day; names stored on fact rows instead of `dim_*` tables; `calendar` as the bank-holiday source name.
+- **Who:** Jeff (all five answers); Claude (drafts and recommendations)
+- **Revisit if:** task 8, 9 or 10 finds Meta's current metrics don't fit these columns (minor version bump).
