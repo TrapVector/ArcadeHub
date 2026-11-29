@@ -461,3 +461,49 @@ SELECT
         )
     ) AS superseded
 FROM school_periods sp;
+
+-- ---------------------------------------------------------------------------
+-- Roles (docs/schema.md, Roles). Group roles only: task 5 creates the login roles
+-- in Neon and grants them membership. Roles are cluster-wide, so create them only
+-- if they don't exist yet.
+-- ---------------------------------------------------------------------------
+
+DO $$
+DECLARE
+    r text;
+BEGIN
+    FOREACH r IN ARRAY ARRAY['arcadehub_ingest', 'arcadehub_reader', 'arcadehub_context'] LOOP
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) THEN
+            EXECUTE format('CREATE ROLE %I NOLOGIN', r);
+        END IF;
+    END LOOP;
+END
+$$;
+
+-- Nobody but the owner creates objects, and PUBLIC gets nothing.
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO arcadehub_ingest, arcadehub_reader, arcadehub_context;
+
+-- Ingest: the sync job and /import.
+GRANT SELECT ON dim_unit, dim_source, annotations, school_periods TO arcadehub_ingest;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    dim_account, dim_calendar, dim_campaign, dim_ad_group, dim_ad, dim_content,
+    fact_marketing_daily, fact_reach_period, fact_organic_daily, fact_content, fact_takings
+    TO arcadehub_ingest;
+-- Runs are finished by an update, never deleted (R1.6).
+GRANT SELECT, INSERT, UPDATE ON sync_log TO arcadehub_ingest;
+-- Raw payloads are kept indefinitely (spec §6) and snapshots are never overwritten (R4.5).
+GRANT SELECT, INSERT ON raw_payload, fact_content_snapshot TO arcadehub_ingest;
+
+-- Reader: the MCP read tools. Views only (R7.2).
+GRANT SELECT ON
+    v_calendar, v_sources, v_accounts, v_sync_runs, v_marketing_daily, v_reach_period,
+    v_organic_daily, v_content, v_content_snapshots, v_takings, v_annotations, v_school_periods
+    TO arcadehub_reader;
+
+-- Context: add_annotation and set_school_period (R8.1, R8.2). Insert only, plus the
+-- new row's ID for INSERT ... RETURNING, plus the views to report what it supersedes.
+GRANT INSERT ON annotations, school_periods TO arcadehub_context;
+GRANT SELECT (annotation_id) ON annotations TO arcadehub_context;
+GRANT SELECT (entry_id) ON school_periods TO arcadehub_context;
+GRANT arcadehub_reader TO arcadehub_context;

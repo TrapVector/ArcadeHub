@@ -329,7 +329,7 @@ Three group roles (`NOLOGIN`), created by the migration. Task 5 creates one logi
 
 | Role | Used by | Can |
 | :- | :- | :- |
-| `arcadehub_ingest` | sync job, `/import` | Select, insert, update and delete on `dim_*` (except `dim_unit`, `dim_source`: select only), `fact_*`, `raw_payload` and `sync_log`. Insert and select only on `fact_content_snapshot` (R4.5). Select only on `annotations` and `school_periods`. |
+| `arcadehub_ingest` | sync job, `/import` | Select, insert, update and delete on `dim_*` (except `dim_unit`, `dim_source`: select only) and `fact_*`. Select, insert and update on `sync_log` (a run is finished, never deleted). Select and insert only on `raw_payload` (kept indefinitely) and `fact_content_snapshot` (never overwritten, R4.5). Select only on `annotations` and `school_periods`. No views. |
 | `arcadehub_reader` | MCP read tools | Select on `v_*` views. Nothing else: no table, no write (R7.2). The statement timeout is set on its login role (task 5) and per connection by the server (task 3a). |
 | `arcadehub_context` | `add_annotation`, `set_school_period` | Insert into `annotations` and `school_periods`, and read back the new row's ID. Select on `v_*` views, to report what an entry supersedes. Nothing else (R8.1, R8.2). |
 
@@ -347,7 +347,7 @@ Each rule gets a passing and a failing test.
 6. `school_period`, `kind`, `capture_method`, `status`, `run_kind`, `level` and `content_type` only take the values listed.
 7. The read role can select every `v_*` view and no table, and can't insert, update, delete or create anything.
 8. The context role can insert into `annotations` and `school_periods` and nowhere else, and can't update or delete either.
-9. The ingest role can't update or delete `fact_content_snapshot`, and can't write `annotations` or `school_periods`.
+9. The ingest role can't update or delete `fact_content_snapshot` or `raw_payload`, can't delete from `sync_log`, and can't write `annotations` or `school_periods`.
 10. `v_calendar.school_period` is `unknown` for a date no entry covers, and the latest entry wins where entries overlap.
 
 ## Example
