@@ -99,3 +99,10 @@ Format:
 - **Alternatives:** O9: polling only; webhook in M2 (loses story history until then); skip stories. Write tools: annotations in M3; full edit and delete.
 - **Who:** Jeff (spec review round 1); rule wording and the `below_threshold` flag: Claude
 - **Revisit if:** Meta's docs, read at build time, contradict the 24-hour story window or the webhook's availability.
+
+## 2026-11-29 — Spec fixes found in the round 2 read-through
+- **Context:** Re-reading the spec as the M1 builder.
+- **Decision:** R7.1 now covers webhooks: they're authenticated by platform signature, since Meta can't send the bearer token. §6 splits content into `dim_content`, `fact_content` (latest) and `fact_content_snapshot` (R4.5, R4.6), which the earlier table didn't allow for.
+- **Alternatives:** None; these were inconsistencies.
+- **Who:** Claude (spec review round 2)
+- **Revisit if:** —

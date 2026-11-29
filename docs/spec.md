@@ -113,7 +113,7 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 
 ### 4.7 MCP server
 
-- **R7.1** Every request without the correct bearer token gets HTTP 401 before any tool runs. The token is compared in constant time.
+- **R7.1** Every request to the MCP endpoint without the correct bearer token gets HTTP 401 before any tool runs. The token is compared in constant time. Webhook endpoints (§5.4) can't carry the token, so instead every webhook request with a missing or invalid platform signature gets HTTP 401 before its body is processed.
 - **R7.2** The server connects to the database with a role that can only `SELECT` from `v_*` views, with a statement timeout. The only exceptions are the two write tools in §4.8.
 - **R7.3** Results are compact CSV text, with a header line giving the row count, a `truncated` flag and a freshness line (the last successful sync for each source used).
 - **R7.4** Results are capped at 200 rows by default. A result over the cap says it was truncated and how many rows there were. It is never silently cut.
@@ -181,7 +181,9 @@ Stored in Postgres (Neon), in one database:
 | `fact_marketing_daily` | Per day, per platform, account, campaign, ad group and ad: spend (GBP), impressions or views, clicks, link clicks, conversions, conversion value (GBP), plus `metrics_json` for platform-specific extras. |
 | `fact_reach_period` | Reach and frequency per reported period (R4.1). |
 | `fact_organic_daily` | Account-level organic metrics per day per platform. |
-| `fact_content` / `dim_content` | One row per post, reel or story: metrics as of the last pull with `captured_at`; type, published_at, permalink, caption. |
+| `dim_content` | One row per post, reel or story: type, published_at, permalink, caption. |
+| `fact_content` | Latest metrics per item, with `captured_at`. |
+| `fact_content_snapshot` | Daily metric snapshots per item for its first 28 days (R4.5), and story captures with their method, webhook or poll (R4.6). |
 | `fact_takings` | One row per till sale or booking: `sold_at`, `session_at` (bookings), net and gross amounts, source transaction ID. |
 | `dim_calendar` | R6.1. |
 | `annotations`, `school_periods` | Append-only context (§4.8). |
