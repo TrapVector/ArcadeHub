@@ -167,3 +167,15 @@ Format:
 - **Alternatives:** two sessions from the start; default model with the strongest for hard tasks; sessions stop after the final message.
 - **Who:** Jeff (parallelism, ask list, model, PR watching); Claude (folder names, branch naming for issues, Never additions)
 - **Revisit if:** review load becomes the bottleneck (more parallelism), or tours become noise.
+
+## 2026-11-29 — Milestone 0, stage 7: before you start
+- **Context:** Stage 7. Jeff: branch protection on `main` already done; the business pays for Google Cloud and later services; no other accounts were confirmed as existing, so all are listed as to-do. Cloud environment: write the guide now and create it in task 1, once the setup script can be tested.
+- **Decision:**
+  - `docs/before-you-start.md` lists each item by the task that needs it, with checks. Long-lead items (Google Ads API application, SumUp and Beyonk questions) are under "Do now".
+  - Six production secrets in Secret Manager, grouped to fit the free allowance; GitHub Actions holds no secret values (Workload Identity Federation).
+  - Cloud environment `arcadehub`: limited network with package managers plus docs hosts only. Production API hosts are deliberately not allowed, so sessions never touch real data. Optional exception: the service host plus import token, for session imports.
+  - `scripts/cloud-install.sh` now runs `uv sync --frozen` only when the lockfile changes; the setup script (Postgres, gitleaks, uv) is written and tested in task 1.
+  - Proposed regions (confirmed in task 4's Ask first): Neon in AWS Europe (London); Cloud Run in europe-west2 (London).
+- **Alternatives:** create the environment now (its script can't be tested yet); allow production API hosts in sessions (rejected: real data in a public-repo workflow).
+- **Who:** Jeff (billing, timing); Claude (secret grouping, host list, regions proposal)
+- **Revisit if:** a task genuinely needs a production host in a session.

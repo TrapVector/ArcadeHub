@@ -1,0 +1,56 @@
+# Before you start
+
+Everything Jeff must set up that Claude can't: accounts, settings, secrets and devices. Grouped by when it's needed. Claude never creates accounts or handles secret values. It writes the config and tells you exactly where to click.
+
+Tick items off as you go (edit this file, or tell a session "I've done X; tick it off"). Task numbers refer to `docs/plan.md`.
+
+## Do now (long lead times)
+
+- [ ] **Apply for Google Ads API Basic access** (needed in M2, but reviews have been slow). In the Google Cloud project from task 4's list below (create the project now if it doesn't exist): APIs & Services → enable the Google Ads API, then apply for Basic access from the Google Ads API Center, including brand verification. Since September 2026 access levels sit on the Cloud project; developer tokens are gone. *Check:* the application shows as submitted. Note the date in `docs/decisions.md`.
+- [ ] **Ask SumUp POS support** (`pos.support.uk.ie@sumup.com`) whether the endpoints for sales need a Vendor-Id, and to enable API access for the store (M2). *Check:* a reply saved somewhere private (not the repo).
+- [ ] **Ask Beyonk** whether webhooks are signed, and about partner API access (M2).
+
+## Before milestone 1, task 1
+
+- [x] **GitHub: Claude GitHub App** installed on this repo. Done: milestone 0 opened a PR.
+- [x] **GitHub: protect `main`** (require a pull request). Done before M0.
+- [ ] **Cloud environment.** Task 1 proposes it, with its tested setup script, through the session's environment tools; you approve the prompt. Details in `setup/cloud-environment.md`. *Check:* that guide's last section, after task 1 merges.
+
+## Before specific tasks
+
+- [ ] **After task 1 — require the `check` status.** Settings → Branches (or Rules) → the rule for `main` → require status checks to pass → add `check`. *Check:* a PR with a failing check can't be merged.
+- [ ] **Before task 4 — Google Cloud project with billing.** A project for ArcadeHub on the business's billing account (Console → New project; Billing → link account). *Check:* Billing shows the project linked.
+- [ ] **Before task 4 — budget alert.** Billing → Budgets & alerts → create a budget for the project of £10 a month, with alerts at 50% and 100% to your email. *Check:* the budget lists the project.
+- [ ] **Before task 4 — Neon account and project.** Sign up at neon.com (free, no card), create a project in AWS Europe (London), Postgres at its default major version. Task 4 tells you which connection strings to copy into Secret Manager. *Check:* the project's dashboard opens.
+- [ ] **Before task 4 — run the setup commands task 4 gives you.** Task 4 writes `docs/deploy.md` with the exact `gcloud` commands (enable APIs, create the service account, Workload Identity Federation for GitHub Actions, create the secrets) and you run them in Cloud Shell. Claude can't run them: it has no access to your Google account. *Check:* the commands' check steps in `docs/deploy.md`.
+- [ ] **Before task 4 ends — add the connector in Claude.** claude.ai → Settings → Connectors → Add custom connector: the service URL ending `/mcp`, with the bearer token from Secret Manager as an `Authorization` header. Task 4's final message gives exact steps. Custom connectors need a paid Claude plan. *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns a result.
+- [ ] **Before task 5 — exports to hand.** One recent Beyonk export and one SumUp export covering the same week, kept on your machine (never in the repo). The session asks you to read out the column headers only, then you run, or let the session run, the first import.
+- [ ] **Before task 5 — import token for sessions** (only if you want Claude sessions to run imports). The session asks for it through the environment's credential form, for the service's host; the network proxy injects it, and the session never sees it. Locally, it goes in a git-ignored `.env`.
+- [ ] **Before task 6 — GitHub token for failure issues.** github.com → Settings → Developer settings → Fine-grained tokens: repository access to this repo only, permission Issues: read and write, nothing else. Store it in Secret Manager under the name task 6 gives. *Check:* the secret exists; task 6's test issue appears.
+- [ ] **Before task 7 — Meta app and system user.** In Meta Business Manager: create an app (Business type), add a system user with access to the Page, the Instagram account and the ad account, and generate a long-lived token with `read_insights`, `pages_read_engagement`, `instagram_basic`, `instagram_manage_insights` and `ads_read` (task 7 confirms the current list against Meta's docs). Store the token and the app secret in Secret Manager. *Check:* task 7's connection check passes.
+- [ ] **Before task 8 — Meta webhook.** In the Meta app: Webhooks → Instagram → subscribe to `story_insights` with the callback URL and verify token task 8 gives. *Check:* Meta shows the subscription as active.
+- [ ] **Before task 11 — approve the upstream-watch scheduled task.** Task 11 proposes a monthly scheduled Claude Code session; you approve it.
+
+## Before later milestones
+
+- **M2:** Google Ads API access approved (applied above); Google Ads OAuth refresh token; Good Till API credentials (and Vendor-Id if needed); Beyonk webhook signing secret; ChatGPT Ads Advertiser API key (Ads Manager → Settings, separate from any model API key).
+- **M3:** Reddit developer app in Reddit Business Manager (verified business admin), OAuth refresh token with `adsread`.
+
+## Secrets
+
+All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped so the free allowance (6 active versions) covers M1. Never in the repo, an issue, a PR or a chat.
+
+| Secret | What | Needed from | Who can see it |
+| :- | :- | :- | :- |
+| `db-urls` | Neon connection strings for the three roles (ingest, MCP read, context writes), as one JSON value | Task 4 | The service and job's service account; Jeff |
+| `mcp-token` | Bearer token for the Claude connector | Task 4 | The service; Jeff (pastes it into Claude's connector settings) |
+| `import-token` | Token for `/import` | Task 5 | The service; Jeff's local `.env`; the cloud environment's credential store if sessions import |
+| `github-issues-token` | Fine-grained token, Issues only, this repo | Task 6 | The job's service account |
+| `meta-token` | System user token | Task 7 | The job's service account |
+| `meta-app-secret` | App secret, for webhook signatures | Task 8 | The service |
+
+GitHub Actions holds no secret values: it authenticates to Google Cloud by Workload Identity Federation. The project ID and the identity provider name are repository **variables** (not secret; they're useless without the trust Jeff sets up).
+
+## Devices for testing
+
+Not applicable: there's no UI. Jeff tests by asking real questions in claude.ai (desktop and phone) and spot-checking answers against each platform's own UI. What the cloud can't test: whether answers match the real platforms, and whether they're useful.
