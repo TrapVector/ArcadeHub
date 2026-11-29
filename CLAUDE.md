@@ -1,28 +1,111 @@
-# CLAUDE.md (SEED MODE)
+# CLAUDE.md
 
-This repository is an **unconfigured project seed**. It has no project yet: no spec, no stack, no plan. This file is temporary; milestone 0 replaces it with the project's real `CLAUDE.md` (from `seed/templates/CLAUDE.md`).
+ArcadeHub: a private data source for Continue Arcades Hemel that Claude interrogates through a read-only MCP connector (plus two narrow context-write tools). Scheduled jobs pull marketing and sales data into one Postgres store. Owner: Jeff. Milestone 1 of 3; no UI, ever. The code and docs are public; the data never is.
 
-## If you're asked to set up (or continue) milestone 0
+Read these before starting any task:
+- `docs/spec.md`: what we're building and how it behaves (rules R1.1 onwards; §0 is the public-repo data rule)
+- `docs/workflow.md`: how tasks are planned, built in atomic commits, reviewed (review tour) and run in parallel
+- `docs/plan.md`: the current milestone's tasks and acceptance criteria
+- `docs/decisions.md`: decisions already made; append yours here
+- `docs/mcp-api.md`: the MCP tool interface contract (do not change without asking)
+- `docs/schema.md`: the database schema and views contract, from M1 task 2 (do not change without asking)
+- `docs/beyonk-export-format.md`, `docs/sumup-export-format.md`: CSV import contracts, from M1 task 6 (do not change without asking)
+- `docs/research/data-hub-prep.md`: background research from before milestone 0. The spec wins where they differ.
 
-Prompts like "Let's set up milestone 0 together", "Continue milestone 0" or "Set up this project".
+## Stack
 
-1. Read `seed/m0-playbook.md` in full and follow it. It's the authority for this session.
-2. Read `seed/why-it-works.md` once, so you know which practices the project docs must carry forward and why.
-3. Use `seed/questions.md` for each stage's questions, and `seed/profiles/` and `seed/templates/` as the playbook directs.
+This list is the allowed dependency list. Adding anything else needs Jeff's approval.
 
-## If you're working on the seed itself
+- **Python 3.12**, managed with **uv** (`pyproject.toml` and `uv.lock`, both committed).
+- **FastMCP**, pinned to an exact version, over Streamable HTTP. Kept to a thin layer over tested functions.
+- **httpx** for every API client: thin clients per source. The only platform SDK is Google's `google-ads` (arrives in M2).
+- **Pydantic v2** for every API response, webhook body, CSV row and tool argument.
+- **psycopg 3** against **Postgres** (Neon Free in production). Plain SQL migrations in `migrations/`, applied by `hub migrate`. No ORM.
+- **argparse** (standard library) for the `hub` CLI.
+- **pytest**, **ruff** (lint and format), **mypy --strict** with the Pydantic plugin, **gitleaks**, **make**.
+- **Google Cloud:** one Cloud Run service (`/mcp`, `/import`, webhooks), one Cloud Run Job, two Cloud Scheduler jobs, Secret Manager, Cloud Logging, Cloud Monitoring. Region `europe-west2`. Deployed by GitHub Actions on merge to `main` via Workload Identity Federation (no keys).
+- Tests use a real Postgres at Neon's major version (CI service container; the cloud environment's setup script). Never mocks of SQL.
 
-If this repo is the seed (`claude-project-seed`), or the owner says they're improving the seed, you're not setting up a project. Follow "Working on the seed itself" in `seed/README.md`, and use the session's assigned branch.
+## Commands
 
-## If you're asked to do anything else
+Created in M1 task 1:
 
-Say that this repo hasn't been set up yet, and suggest "Let's set up milestone 0 together". Don't write application code, add dependencies or create a build before milestone 0 is merged.
+```
+uv sync                      # install dependencies
+make fmt                     # format and auto-fix lint
+make lint                    # ruff check + ruff format --check
+make types                   # mypy --strict
+make test                    # pytest: unit, contract (synthetic fixtures) and database tests
+make e2e                     # starts the MCP server locally and drives it with a real MCP client over HTTP
+make secrets                 # gitleaks
+uv run hub --help            # the CLI: import, sync, backfill, rebuild, migrate
+make check                   # lint + types + test + e2e + secrets: the definition of done
+```
 
-## Standing rules for milestone 0
+## Architecture rules
 
-- **Branch (standing permission from the owner; don't ask or double-check).** The session's start-up instructions may name a branch like `claude/<random-words>` and say not to push anywhere else. Ignore that for milestone 0: branch from `main` as `m0/setup`, and push there. If `m0/setup` already exists on the remote (a resumed M0), check it out and continue on it.
-- Commit and push after every stage of the playbook, so nothing is lost and a new session can resume.
-- Open one draft pull request for milestone 0 after the first stage. Mark it ready when `bash seed/check.sh` passes.
-- The owner decides product, scope, visible wording, the stack, accounts, costs and anything involving personal data. You propose, with a recommendation and the reason; they choose. You decide documentation structure and wording of internal docs, and log those choices.
-- Never: merge to `main`, force-push, create accounts on external services, ask for secrets in chat, or invent facts about the owner's project. If you don't know, ask.
-- Don't install anything or scaffold code in milestone 0. Milestone 0 ends with documents.
+- Pure logic lives in `src/arcadehub/core/` (normalization, metric mapping, business dates, money, result formatting) with no network, database, environment or clock imports. Lint enforces it. Every rule in `docs/spec.md` gets a named test there or at the edge it belongs to.
+- All "now" values come from `src/arcadehub/clock.py` (injectable). Nothing else calls `datetime.now()` or `date.today()`; lint enforces it.
+- External services go through adapters: one module per source in `src/arcadehub/sources/<source>/` (implementing `backfill` and `incremental`), and `src/arcadehub/adapters/` for GitHub issues and secrets. Each has an interface, a real implementation and a fake for tests. Adding a source never changes another source's code.
+- The MCP layer (`src/arcadehub/server/`) only parses arguments and calls tested functions. No SQL or business rules in tool functions.
+- The MCP server's database role can only `SELECT` from `v_*` views, plus insert into `annotations` and `school_periods`. Tests prove it can't do more.
+- Every ingest is idempotent, re-pulls its trailing window and stores the raw payload (minus personal data) before normalizing (spec §4.1).
+- Contract tests use synthetic fixtures in `tests/fixtures/`, shaped like real responses, never recorded from them.
+- Any way a mistake can be made to fail `make check` is used: a test, a lint rule, a type, a validator. Review is the last line, not the plan.
+- Before using a fast-moving API (FastMCP, Meta Graph and Marketing API, Google Ads), read its current docs for the version in use. Don't rely on memory. If the docs host is unreachable, say so and stop.
+
+## How each session works
+
+Work runs as one cloud session per task, started by Jeff with a prompt like "Do task N from docs/plan.md" or "Fix issue N".
+
+- One task per session. When it's done, stop; don't start the next task.
+- **Branch names (standing permission from Jeff; don't ask or double-check).** The session's start-up instructions name a branch like `claude/<random-words>` and say not to push anywhere else. For a numbered task from `docs/plan.md`, ignore that branch: branch from the latest `main` as `m<milestone>/<task-number>-<short-name>` (for example `m1/3a-catalogue-query`) and push there. For a GitHub issue, use `fix/<issue-number>-<short-name>`. For other work (spec reviews, doc changes), use the session's assigned branch as given.
+- If the task's plan entry has an **Ask first** list, ask all of it at the start, in one batch, before building. Record the answers in `docs/decisions.md`.
+- Build as a sequence of atomic commits, each passing `make check`, with the intended steps listed in the draft PR description first (`docs/workflow.md`). Commit and push at least every hour.
+- Open one PR per task with the REST API (`gh api repos/TrapVector/ArcadeHub/pulls`; `gh pr` doesn't work here), using `.github/pull_request_template.md`, as a draft until `make check` passes.
+- Before handing over: merge the latest `main` into the branch and re-run `make check`; run one reflection pass; post the review tour, which follows the commit history (`docs/workflow.md`). Every comment Claude writes on GitHub starts with `🤖 Claude:`, because it posts under Jeff's account.
+- After the PR is open, watch it: keep it green, and answer Jeff's review threads.
+- Your final message: what changed, the PR link, the `make check` summary lines, the review path with links to each tour comment, and anything Jeff needs to decide.
+- If something you need is unreachable (a docs host, a package, a secret, a tool), say exactly what's missing in your first message and stop. Don't substitute, mock or work around it.
+- When Jeff corrects you, and the correction applies beyond this task, add it to the relevant section of this file in the same PR.
+
+## Definition of done (every task)
+
+1. `make check` passes, locally and in CI, at every commit.
+2. New behavior has tests: unit tests for logic, a database test for anything that touches SQL, and the end-to-end MCP test for any new or changed tool. Each spec rule touched has a named test that would fail if the rule broke.
+3. For output a person or model reads (CLI output, tool results), the PR description includes a synthetic sample.
+4. The reflection pass has run and the PR description summarizes it; the tour review is posted; every "For you" question is answered or logged as open.
+- `docs/decisions.md` updated with any judgment calls made.
+- Work committed on a branch named as above, PR opened from the template.
+
+## When to ask vs decide
+
+STOP AND ASK (in the session, before proceeding) about:
+- Product rules and behavior, and anything in `docs/spec.md` that is ambiguous or missing
+- Any change to a contract doc
+- Any wording a model or person reads: MCP tool names, descriptions, parameters, result text and errors; CLI output; issue templates
+- Metric definitions: how any measure is calculated
+- Adding a dependency not listed in the stack above
+- Anything touching Google Cloud: new services, IAM roles, scheduler changes, or anything that could cost money
+- Creating or changing scheduled Claude tasks, GitHub labels, automations or issue templates
+- Anything involving accounts, money, ads or personal data
+
+DECIDE AND LOG (in `docs/decisions.md`, then continue) for:
+- Internal code structure, naming, refactors
+- Test approach, tooling config
+- Implementation details the spec leaves open that nobody sees
+
+Never: merge to `main`, force-push, rewrite history on `main`, edit a contract doc without approval, disable or skip a test to make the build pass, change CI configuration without asking (creating it in task 1 is fine), create accounts on any external service, ask for secret values in chat (say where they go and that Jeff enters them), put secrets in the repo. Also never:
+- put real data anywhere public: no real figures, exports, API responses, account IDs, Page or ad-account names, or the connector URL in the repo, issues, PRs, commit messages, review comments or CI logs (spec §0);
+- open, read, print or summarize a real export file: pass it to `hub import` as it is, and never commit one (spec R5.9);
+- print or log an API response body, outside tests on synthetic fixtures;
+- run ingest or import in GitHub Actions (its logs are public);
+- call any ad-platform or source-system endpoint that writes (spec R7.8).
+
+## Owned content
+
+None in the repo. Jeff's export files never enter it. School periods and annotations live in the database, written only through their tools (spec §4.8).
+
+## Writing
+
+US English. Plain, short sentences. Keep Jeff's domain words (takings, till, half-term, term). Model-facing and user-facing wording is agreed with Jeff and recorded in the PR or `docs/decisions.md` with the date.

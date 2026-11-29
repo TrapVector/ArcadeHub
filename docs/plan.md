@@ -22,7 +22,7 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 
 ### 2. Schema contract, migrations and calendar
 **Depends on:** 1. **Touches:** `docs/schema.md` (new), `migrations/0001_*.sql`, `src/arcadehub/db/`, `src/arcadehub/core/calendar.py`, `src/arcadehub/sources/bank_holidays/` (parsing only), `tests/`.
-- Write `docs/schema.md` (from the contract template) as DRAFT: every table in spec §6 with columns, types, keys and grain, the three database roles (ingest; MCP read on `v_*` only; context insert-only), and the first `v_*` views. Money columns say net or gross (R3.2). Reach in its own table (R4.1). `unit_id` everywhere.
+- Write `docs/schema.md` (from `docs/contract-template.md`) as DRAFT: every table in spec §6 with columns, types, keys and grain, the three database roles (ingest; MCP read on `v_*` only; context insert-only), and the first `v_*` views. Money columns say net or gross (R3.2). Reach in its own table (R4.1). `unit_id` everywhere.
 - `hub migrate` with a small migration runner (plain SQL files, applied once each, in order, recorded in a migrations table). Tests: applies from empty; is a no-op the second time; refuses an edited, already-applied file.
 - `core/calendar.py`: business date rules (R2.1, R2.3, R2.5 with the 04:00 cut-off, DST days) and `dim_calendar` generation (R6.1, R6.2, `unknown` school period when no entry). Bank-holiday parsing of GOV.UK's published JSON format, tested against a synthetic fixture (the live fetch comes in task 7).
 - Role tests: the MCP read role can't read a table, can't write anywhere; the context role can only insert into `annotations` and `school_periods`.
@@ -65,7 +65,7 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 
 ### 6. Takings and bookings import
 **Depends on:** 5. **Touches:** `docs/beyonk-export-format.md`, `docs/sumup-export-format.md` (new), `migrations/0002_*.sql` if needed, `src/arcadehub/sources/beyonk_csv/`, `src/arcadehub/sources/sumup_csv/`, `src/arcadehub/server/import_endpoint.py`, `src/arcadehub/cli/`, `tests/`, `setup/local-setup.md` (new).
-- Jeff reads out the column headers of each export (names only, no rows). From those, write the two CSV contract docs (DRAFT, then v1 on approval), with synthetic fixtures in `tests/fixtures/`.
+- Jeff reads out the column headers of each export (names only, no rows). From those, write the two CSV contract docs from `docs/contract-template.md` (DRAFT, then v1 on approval), with synthetic fixtures in `tests/fixtures/`.
 - `POST /import` (spec §5.5) with its own token; `hub import <beyonk|sumup> <file>` sends the file there. Validates the whole file before writing (R5.4); replaces whole business days it covers (R5.8); dedupes by the source's ID (R5.2); drops personal fields before storing the raw copy (R9.1); records `sold_at` and `session_at` for bookings (R5.3) and applies the 04:00 cut-off (R2.5); refunds on their own date (R5.7). Prints counts and the date range, never figures.
 - `catalogue` shows each import source's coverage (R5.10) and the caveats for R3.4 and R5.6.
 - `setup/local-setup.md`: installing uv in WSL and running `hub import` locally with the import token in `.env`.

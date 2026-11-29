@@ -98,6 +98,8 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 
 ### 4.5 Takings and bookings
 
+Known from the brief, as a starting point for the contract docs: in the Beyonk export, column B is the sale timestamp (often for a future-dated session) and column O is net revenue; in the SumUp export, column B is the date and column O is net revenue.
+
 - **R5.1** In M1, takings and bookings arrive by CSV import of the existing Beyonk and SumUp exports, through a command-line import. The file formats are contracts, written from real exports in the M1 import task (O5).
 - **R5.2** Importing the same file twice, or two files with overlapping dates, never creates duplicate sales or bookings. Each row is identified by the source's own transaction or order ID.
 - **R5.3** A booking has two dates: `sold_at` (when it was bought) and `session_at` (when the visit is). Questions "by sale date" and "by session date" give distinct answers. A tool that groups bookings by date requires one of the two to be chosen.

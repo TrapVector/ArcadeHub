@@ -205,3 +205,11 @@ Format:
 - **Alternatives:** Meta organic before import; keeping 3 and 6 whole.
 - **Who:** Jeff (splits, answers, commit rule, model rule); Claude (split boundaries)
 - **Revisit if:** a task still runs past one review sitting; split it further as `Na`.
+
+## 2026-11-29 — Milestone 0 complete
+- **Context:** All milestone 0 stages done; `bash seed/check.sh` passed (14 M1 tasks, counting 3a and 6a; the stage 9 entry's "thirteen" was a miscount).
+- **Decision:** Milestone 0 is complete. Profile: `generic`, plus pipeline and MCP rules from the prep doc. Seed version 0.1.0. `docs/brief.md` moved into the spec and deleted; `seed/` deleted. `docs/research/data-hub-prep.md` kept as background research (the spec wins where they differ). `setup/local-setup.md` is written in M1 task 6, when there's something to run locally.
+- **Left open:** spec O3 (how refunds appear; task 6a), O11 (Meta ads trailing window; task 10), O12 (bulk export; no milestone). Contracts: `docs/mcp-api.md` DRAFT (v1 in task 3a); `docs/schema.md` (task 2) and the CSV formats (task 6) not yet written. Unverified facts to check at build time: Meta story insight window and `story_insights` webhook (Meta's developer site wasn't reachable from the M0 session); free-tier figures were read from search results, not the providers' pages.
+- **Alternatives:** —
+- **Who:** Claude (milestone 0, stage 10)
+- **Revisit if:** —
