@@ -179,3 +179,10 @@ Format:
 - **Alternatives:** create the environment now (its script can't be tested yet); allow production API hosts in sessions (rejected: real data in a public-repo workflow).
 - **Who:** Jeff (billing, timing); Claude (secret grouping, host list, regions proposal)
 - **Revisit if:** a task genuinely needs a production host in a session.
+
+## 2026-11-29 — Milestone 0, stage 8: roadmap
+- **Context:** Stage 8, from prep doc §9 adjusted for the agreed scope (annotations, stories, failure loop in M1).
+- **Decision:** M1 "Ask it about Meta and takings", M2 "Live takings and every running channel" (order: Good Till API, Beyonk webhooks, ChatGPT Ads, Google Ads when approved), M3 "Reddit and context". M1 exit check: five real questions spot-checked correct, seven days of gap-free Instagram capture, cost within free tiers. Go/no-go: no-go if two or more answers are wrong or Jeff would still rather export. No fixed dates.
+- **Alternatives:** no-go on lack of use; ads first in M2.
+- **Who:** Jeff (exit check, go/no-go, dates, M2 order); Claude (cost line in the exit check, milestone wording)
+- **Revisit if:** Google Ads approval lands early, or Reddit ads start before M2 ends.
