@@ -249,3 +249,10 @@ Format:
 - **Alternatives:** Postgres 16 from the base image (drifts from Neon); a Docker Postgres in sessions; ruff per-file-ignores instead of a nested config for core; pytest-asyncio.
 - **Who:** Claude (M1 task 1); allowlist host: Jeff
 - **Revisit if:** Neon changes its default major version; ruff's nested-config merging changes and the lint tests fail.
+
+## 2026-11-29 — The reflection report is posted on the PR
+- **Context:** On PR #3 (M1 task 1), Jeff asked to see the fresh-context reviewer's own commentary, not only the fixes it led to.
+- **Decision:** The reflection exists so that Jeff understands the review too. Each task PR gets a top-level comment, before the tour, with how the review ran, the reviewer's report in full, and what happened to each finding (fixed with commit and tour link, open, or disagreed with and why). A report that found nothing is posted too. The PR's Reflection section links that comment. `docs/workflow.md`, `CLAUDE.md` and the PR template are updated.
+- **Alternatives:** summarizing the findings in the PR description only (the earlier practice).
+- **Who:** Jeff (PR #3 feedback); wording: Claude
+- **Revisit if:** the reports get long enough to drown the tour.
