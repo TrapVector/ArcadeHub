@@ -118,3 +118,13 @@ Format:
 - **Alternatives:** O14: add/update only. O15: a private upload bucket. O16: weekly with a warning after 8 days. O17: always confirm first.
 - **Who:** Jeff (spec review round 2)
 - **Revisit if:** importing from a session turns out to expose file contents in the transcript.
+
+## 2026-11-29 — Milestone 0, stage 4: contracts and owned content
+- **Context:** Stage 4. What needs agreeing before code, and what a human owns.
+- **Decision:**
+  - Owned content in the repo: none. Jeff's exports never enter the repo; school periods and annotations live in the database (§4.8).
+  - Contracts: (1) `docs/mcp-api.md`, the MCP tool interface, DRAFT written now, approved as v1 in the M1 MCP tools PR; (2) `docs/schema.md`, database schema and `v_*` views, written and approved in an early M1 task before any ingest; (3) `docs/beyonk-export-format.md` and `docs/sumup-export-format.md`, column names and types only, written from real exports in the M1 import task.
+  - In the MCP draft (Claude's choices): results open with `#` metadata lines and then CSV; five error codes; weeks run Monday to Sunday; a 3-year maximum range; `max_rows` up to 1000.
+- **Alternatives:** draft the schema in M0 too (would guess at Meta fields); write all contracts in M1 (blocks safe parallel tasks).
+- **Who:** Jeff (contract list and timing); Claude (draft details)
+- **Revisit if:** the MCP tools task finds the result format awkward for Claude in practice.

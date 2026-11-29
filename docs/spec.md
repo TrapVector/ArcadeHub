@@ -144,7 +144,7 @@ Two narrow write tools let Claude record business context as Jeff mentions it. T
 
 ### 5.1 MCP tools (Claude's interface)
 
-Tool names, descriptions and outputs are part of the contract. They are written for the model, and Jeff reviews them like copy.
+Tool names, descriptions and outputs are part of the contract (`docs/mcp-api.md`). They are written for the model, and Jeff reviews them like copy.
 
 | Tool | Milestone | Purpose |
 | :- | :- | :- |
