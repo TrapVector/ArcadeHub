@@ -1,8 +1,10 @@
-"""The server's entry point refuses to start without usable secrets, naming no value."""
+"""The server's entry point: its run settings, and refusing to start without usable secrets."""
 
 import sys
+from typing import Any
 
 import pytest
+from fastmcp import FastMCP
 
 from arcadehub.server import __main__ as entry
 
@@ -38,3 +40,21 @@ def test_server_refuses_to_start_naming_the_variable(
     err = capsys.readouterr().err
     assert err == message
     assert "synth-pw" not in err
+
+
+def test_server_runs_stateless_with_no_access_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Stateless: Cloud Run may send one client's requests to different instances.
+    # No access log: it would record the token in the path (R7.1, R9.2).
+    seen: dict[str, Any] = {}
+
+    def fake_run(self: FastMCP, **kwargs: Any) -> None:
+        seen.update(kwargs)
+
+    monkeypatch.setattr(FastMCP, "run", fake_run)
+    monkeypatch.setenv("ARCADEHUB_MCP_TOKEN", "synthetic")
+    monkeypatch.setenv("ARCADEHUB_DB_URLS", '{"reader": "postgresql://synthetic@db.invalid/x"}')
+    monkeypatch.setattr(sys, "argv", ["arcadehub.server", "--host", "0.0.0.0", "--port", "8123"])
+    assert entry.main() == 0
+    assert seen["stateless_http"] is True
+    assert seen["uvicorn_config"] == {"access_log": False}
+    assert (seen["host"], seen["port"], seen["path"]) == ("0.0.0.0", 8123, "/mcp")
