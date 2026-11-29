@@ -77,7 +77,7 @@ def test_tool_parameters_are_as_the_contract_says() -> None:
 
 def test_server_reports_the_contract_version() -> None:
     assert build_server(reader_database_url=UNREACHABLE).version == CONTRACT_VERSION
-    assert CONTRACT_VERSION == "arcadehub-tools/DRAFT"
+    assert CONTRACT_VERSION == "arcadehub-tools/v1"
 
 
 @pytest.mark.parametrize("max_rows", [0, 1001, -5])

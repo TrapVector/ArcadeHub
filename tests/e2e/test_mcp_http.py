@@ -169,7 +169,7 @@ def test_rule1_right_token_is_served_and_reports_the_contract_version(server_url
         body = json.loads(data)
     else:
         body = response.json()
-    assert body["result"]["serverInfo"]["version"] == "arcadehub-tools/DRAFT"
+    assert body["result"]["serverInfo"]["version"] == "arcadehub-tools/v1"
 
 
 def test_catalogue_returns_its_three_sections(server_url: str) -> None:

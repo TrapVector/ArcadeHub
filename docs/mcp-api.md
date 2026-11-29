@@ -1,6 +1,6 @@
 # MCP tool interface
 
-**Version:** DRAFT (written in milestone 0, 2026-11-29). Jeff approves it as v1 when the M1 MCP tools PR shows it working.
+**Version:** v1 (agreed 2026-11-29, M1 task 3a).
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -124,3 +124,4 @@ The server reports its contract version in the MCP server info (`arcadehub-tools
 - DRAFT — 2026-11-29 — first draft, milestone 0.
 - DRAFT — 2026-11-29 — `fresh` line: `none` and `never` added (Jeff, M1 task 3).
 - DRAFT — 2026-11-29 — `catalogue` sections named by a `# section:` line after `# fresh:` (Jeff, M1 task 3a).
+- v1 — 2026-11-29 — first agreed version (Jeff, [PR #7](https://github.com/TrapVector/ArcadeHub/pull/7)).

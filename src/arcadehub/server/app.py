@@ -14,7 +14,7 @@ from arcadehub.server.auth import BearerAuthMiddleware
 from arcadehub.server.tools import catalogue, query
 
 # docs/mcp-api.md "Versioning and migration": reported in the MCP server info.
-CONTRACT_VERSION = "arcadehub-tools/DRAFT"
+CONTRACT_VERSION = "arcadehub-tools/v1"
 MCP_PATH = "/mcp"
 
 
