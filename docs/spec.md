@@ -133,7 +133,7 @@ Two narrow write tools let Claude record business context as Jeff mentions it. T
 
 - **R8.1** `add_annotation` inserts into the `annotations` table only (date range, note, created_at), through a database role that can insert there and nowhere else.
 - **R8.2** `set_school_period` inserts into the `school_periods` table only (date range, period, source note, created_at), through a role that can insert there and nowhere else. Claude enters periods from Hertfordshire County Council's published term dates, and Jeff confirms them in the conversation before the call.
-- **R8.3** Both tables are append-only. A correction is a new entry that supersedes the old one for its dates (latest wins). Nothing is updated or deleted, so history shows what changed and when.
+- **R8.3** Both tables are append-only. Nothing is updated or deleted, so history shows what changed and when. A school-period correction is a new entry that supersedes earlier ones for its dates (latest wins). Annotations all stand: a correction is a new note that says what it corrects, and every note reads back with its `created_at`.
 - **R8.4** Notes are free text and are treated as untrusted text when read back (R7.6). They must not contain personal data; tool descriptions say so.
 - **R8.5** Claude may call `add_annotation` as soon as Jeff states a fact, and then tells him in the same reply what it logged. `set_school_period` needs Jeff's confirmation first (R8.2).
 
