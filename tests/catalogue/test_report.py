@@ -1,0 +1,160 @@
+"""catalogue's text and query's freshness and caveats, from synthetic source statuses."""
+
+from datetime import UTC, date, datetime
+
+from arcadehub.catalogue.caveats import FIXED_CAVEATS
+from arcadehub.catalogue.report import catalogue_text, query_context
+from arcadehub.catalogue.status import AccountZone, SourceStatus
+from arcadehub.catalogue.views import VIEWS
+from tests.support.result_text import parse_catalogue, parse_result
+
+SYNCED = datetime(2026, 11, 29, 5, 4, 11, tzinfo=UTC)
+
+
+def status(
+    source: str,
+    kind: str = "api",
+    *,
+    last: str | None = None,
+    covered: tuple[date, date] | None = None,
+    error: tuple[str | None, str | None] = (None, None),
+) -> SourceStatus:
+    return SourceStatus(
+        source=source,
+        platform="meta",
+        kind=kind,
+        description=f"Synthetic {source} feed.",
+        coverage_from=covered[0] if covered else None,
+        coverage_to=covered[1] if covered else None,
+        last_success_at=SYNCED if covered else None,
+        last_status=last,
+        last_error_type=error[0],
+        last_error_summary=error[1],
+    )
+
+
+STATUSES = [
+    status("meta_ads", last="success", covered=(date(2026, 1, 1), date(2026, 11, 28))),
+    status(
+        "meta_page",
+        last="failed",
+        covered=(date(2026, 1, 1), date(2026, 11, 20)),
+        error=("auth_expired", "The Page token has expired. Reconnect it."),
+    ),
+    status("sumup", "import", last="success", covered=(date(2026, 6, 1), date(2026, 11, 23))),
+    status("beyonk", "import"),
+]
+ZONES = [
+    AccountZone("meta_ads", "act_000000001", "America/Los_Angeles"),
+    AccountZone("meta_page", "100000000000001", "Europe/London"),
+    AccountZone("instagram", "17800000000000001", None),
+]
+
+
+def test_catalogue_has_three_named_sections_each_in_the_result_format() -> None:
+    blocks = parse_catalogue(catalogue_text(STATUSES, ZONES))
+    assert list(blocks) == ["views", "sources", "caveats"]
+    assert blocks["views"].header == ["view", "column", "type", "unit", "grain", "definition"]
+    assert blocks["sources"].header == [
+        "source",
+        "coverage_from",
+        "coverage_to",
+        "last_success_at",
+        "last_status",
+        "notes",
+    ]
+    assert blocks["caveats"].header == ["scope", "caveat"]
+    assert not any(b.truncated for b in blocks.values())
+
+
+def test_the_section_line_comes_straight_after_fresh() -> None:
+    lines = catalogue_text(STATUSES, ZONES).split("\n")
+    assert lines[:3] == ["# rows=146 truncated=false", "# fresh: none", "# section: views"]
+
+
+def test_views_section_lists_every_view_column_with_its_grain_and_definition() -> None:
+    views = parse_catalogue(catalogue_text(STATUSES, ZONES))["views"]
+    assert views.rows == sum(len(v.columns) for v in VIEWS)
+    row = next(r for r in views.data if r[:2] == ["v_takings", "amount_net_gbp"])
+    assert row[2:5] == ["numeric(12,2)", "GBP ex-VAT", "transaction"]
+    assert row[5].startswith("Amount excluding VAT")
+
+
+def test_sources_section_reports_coverage_status_and_failures() -> None:
+    sources = parse_catalogue(catalogue_text(STATUSES, ZONES))["sources"]
+    by_source = {r[0]: r for r in sources.data}
+    assert by_source["meta_ads"] == [
+        "meta_ads",
+        "2026-01-01",
+        "2026-11-28",
+        "2026-11-29T05:04:11Z",
+        "success",
+        "Synthetic meta_ads feed.",
+    ]
+    assert by_source["meta_page"][4] == "failed"
+    assert by_source["meta_page"][5] == (
+        "Synthetic meta_page feed. Last run failed (auth_expired): "
+        "The Page token has expired. Reconnect it."
+    )
+    assert by_source["beyonk"][1:5] == ["", "", "", "never"]
+    assert sources.fresh == (
+        "meta_ads=2026-11-29T05:04:11Z; meta_page=2026-11-29T05:04:11Z; "
+        "sumup=2026-11-29T05:04:11Z; beyonk=never"
+    )
+
+
+def test_a_failure_without_a_code_or_summary_still_reads_as_a_sentence() -> None:
+    bare = status("meta_ads", last="failed", error=(None, None))
+    sources = parse_catalogue(catalogue_text([bare], []))["sources"]
+    assert sources.data[0][5] == "Synthetic meta_ads feed. Last run failed (unknown)."
+
+
+def test_caveats_section_has_the_fixed_caveats_then_the_data_driven_ones() -> None:
+    caveats = parse_catalogue(catalogue_text(STATUSES, ZONES))["caveats"]
+    fixed = [[c.scope, c.text] for c in FIXED_CAVEATS]
+    assert caveats.data[: len(fixed)] == fixed
+    assert caveats.data[len(fixed) :] == [
+        [
+            "v_takings",
+            "sumup takings cover business dates up to 2026-11-23. "
+            "Later dates aren't in yet; they aren't zero.",
+        ],
+        ["v_takings", "beyonk has no imports yet."],
+        [
+            "v_accounts",
+            "meta_ads account act_000000001 reports in America/Los_Angeles, not Europe/London, "
+            "so its days don't line up with business dates.",
+        ],
+    ]
+
+
+def test_r2_2_an_account_in_london_or_with_no_zone_gets_no_caveat() -> None:
+    caveats = parse_catalogue(catalogue_text(STATUSES, ZONES[1:]))["caveats"]
+    assert not any(row[0] == "v_accounts" for row in caveats.data)
+
+
+def test_query_context_reports_the_sources_and_caveats_of_the_views_used() -> None:
+    fresh, caveats = query_context({"v_takings"}, STATUSES, ZONES)
+    assert [f.source for f in fresh] == ["sumup", "beyonk"]
+    assert "Net amounts are taken as ex-VAT until confirmed against the exports." in caveats
+    assert "beyonk has no imports yet." in caveats
+    assert not any("Reach" in c for c in caveats)
+
+
+def test_query_context_over_no_source_view_is_fresh_none_with_no_caveats() -> None:
+    assert query_context({"v_sources"}, STATUSES, ZONES) == ([], [])
+    assert query_context(set(), STATUSES, ZONES) == ([], [])
+
+
+def test_query_context_never_repeats_a_caveat() -> None:
+    _, caveats = query_context({"v_content", "v_content_snapshots"}, STATUSES, ZONES)
+    assert len(caveats) == len(set(caveats))
+
+
+def test_a_query_context_result_parses() -> None:
+    from arcadehub.core.results import format_result
+
+    fresh, caveats = query_context({"v_marketing_daily"}, STATUSES, ZONES)
+    parsed = parse_result(format_result(["n"], [[1]], fresh=fresh, caveats=caveats))
+    assert parsed.fresh == "meta_ads=2026-11-29T05:04:11Z"
+    assert parsed.caveats == ["meta_ads conversions for the last 28 days may still change."]

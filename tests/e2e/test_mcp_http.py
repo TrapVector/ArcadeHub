@@ -17,11 +17,9 @@ from contextlib import contextmanager
 from datetime import datetime
 
 import httpx
-import psycopg
 import pytest
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from psycopg import sql
 
 from arcadehub.server.auth import UNAUTHORIZED_BODY
 from tests.support.result_text import parse_result
@@ -80,23 +78,6 @@ def _server(reader_database_url: str) -> Iterator[str]:
         proc.wait(timeout=10)
         if proc.stderr:
             proc.stderr.close()
-
-
-@pytest.fixture(scope="module")
-def reader_url(migrated_database_url: str) -> Iterator[str]:
-    """A login role in the MCP read group (as task 5 will create in Neon), synthetic password."""
-    role, password = f"arcadehub_e2e_reader_{secrets.token_hex(4)}", secrets.token_hex(16)
-    with psycopg.connect(migrated_database_url, autocommit=True) as conn:
-        conn.execute(
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE arcadehub_reader").format(
-                sql.Identifier(role), sql.Literal(password)
-            )
-        )
-    try:
-        yield psycopg.conninfo.make_conninfo(migrated_database_url, user=role, password=password)
-    finally:
-        with psycopg.connect(migrated_database_url, autocommit=True) as conn:
-            conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
 @pytest.fixture(scope="module")

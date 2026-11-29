@@ -15,6 +15,7 @@ class ParsedResult:
     truncated: bool
     total_rows: int | None
     fresh: str
+    section: str | None = None
     caveats: list[str] = field(default_factory=list)
     untrusted: list[str] = field(default_factory=list)
     header: list[str] = field(default_factory=list)
@@ -32,6 +33,10 @@ def parse_result(text: str, *, free_text: Iterable[str] = ()) -> ParsedResult:
     assert first, f"first line isn't '# rows=': {lines[0]!r}"
     assert lines[1].startswith("# fresh: "), f"second line isn't '# fresh:': {lines[1]!r}"
     i = 2
+    section = None
+    if lines[i].startswith("# section: "):  # catalogue's blocks only
+        section = lines[i].removeprefix("# section: ")
+        i += 1
     caveats: list[str] = []
     while lines[i].startswith("# caveat: "):
         caveats.append(lines[i].removeprefix("# caveat: "))
@@ -57,8 +62,20 @@ def parse_result(text: str, *, free_text: Iterable[str] = ()) -> ParsedResult:
         truncated=truncated,
         total_rows=int(total) if total else None,
         fresh=lines[1].removeprefix("# fresh: "),
+        section=section,
         caveats=caveats,
         untrusted=untrusted,
         header=header,
         data=data,
     )
+
+
+def parse_catalogue(text: str) -> dict[str, ParsedResult]:
+    """Split catalogue's text into its blocks (blank-line separated) and parse each."""
+    blocks: dict[str, ParsedResult] = {}
+    for block in re.split(r"\n\n(?=# rows=)", text):
+        parsed = parse_result(block if block.endswith("\n") else block + "\n")
+        assert parsed.section is not None, "a catalogue block without '# section:'"
+        assert parsed.section not in blocks, f"section {parsed.section} twice"
+        blocks[parsed.section] = parsed
+    return blocks
