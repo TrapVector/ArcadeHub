@@ -128,3 +128,29 @@ Format:
 - **Alternatives:** draft the schema in M0 too (would guess at Meta fields); write all contracts in M1 (blocks safe parallel tasks).
 - **Who:** Jeff (contract list and timing); Claude (draft details)
 - **Revisit if:** the MCP tools task finds the result format awkward for Claude in practice.
+
+## 2026-11-29 — Milestone 0, stage 5: tech stack (D3)
+- **Context:** Stage 5. Prep doc option A, checked against current free tiers by web search (provider pages weren't directly reachable): Cloud Run services 180k vCPU-s and 2M requests a month free, jobs 240k vCPU-s; Cloud Scheduler 3 free jobs per billing account; Neon Free 1 GB and 100 CU-hours per project, no overage billing; Secret Manager 6 active versions free. Expected cost £0 a month.
+- **Decision:**
+  - D3: Google Cloud (Cloud Run service and one job, two Scheduler jobs, Secret Manager, Logging, Monitoring) plus Neon Postgres Free.
+  - Stack as listed in `docs/m0-claude-md-draft.md` (becomes `CLAUDE.md` §Stack, the allowed dependency list): Python 3.12 + uv, FastMCP (pinned), httpx, Pydantic v2, psycopg 3 with plain SQL migrations, argparse, pytest, ruff, mypy --strict, gitleaks, make; deploy from GitHub Actions via Workload Identity Federation.
+  - O15 follow-up: `hub import` sends files to a `POST /import` endpoint protected by its own import token, so DB credentials stay in Google Cloud (spec §5.5).
+  - Jeff asked whether the stack has enough exemplar material for agent-led development. Claude's assessment: very deep for everything except FastMCP (young, API churn) and the Meta Graph API (frequent changes). Mitigations, agreed: pin FastMCP exactly; keep the MCP layer thin over tested plain functions; an end-to-end test drives the real server with an MCP client over HTTP inside `make check`; docs hosts (FastMCP, Meta developers, Google Cloud, Neon) go on the cloud environment allowlist, and sessions read current docs for fast-moving APIs.
+  - Jeff's rule: any opportunity to fail during `check` is a win and should be taken.
+- **Alternatives:** Fly.io or Render; direct DB connection for imports; SQLAlchemy Core + Alembic; Typer; pyright; just; the official `mcp` SDK's server.
+- **Who:** Jeff (hosting, import path, stack, check rule); Claude (assessment, stack details)
+- **Revisit if:** FastMCP churn costs more than one task's worth of rework; the migration runner grows past about 100 lines (switch to Alembic).
+
+## 2026-11-29 — Operations feedback loop (spec §4.10)
+- **Context:** Jeff asked for system failures and upcoming upstream changes to flow back into the work loop.
+- **Decision:** Failed sync runs create or update sanitized GitHub issues (`sync-failure`, one per source and error type), plus a private Cloud Monitoring email alert, both in M1. A monthly scheduled Claude Code session checks upstream changelogs against what the repo uses and files `upstream-change` issues; set up at the end of M1. Issue text holds no data (§0, R10.2).
+- **Alternatives:** issues only; a daily Claude health check via the connector; fortnightly watch; both in M2.
+- **Who:** Jeff (idea, channels, cadence, timing); Claude (design)
+- **Revisit if:** the issue volume becomes noise, or the watch never finds anything for three months running.
+
+## 2026-11-29 — M0 working file for CLAUDE.md
+- **Context:** `CLAUDE.md` must stay in seed mode until stage 10, so a resumed session follows the playbook.
+- **Decision:** Agreed CLAUDE.md sections are kept in `docs/m0-claude-md-draft.md` until stage 10, then moved and the file deleted.
+- **Alternatives:** Write CLAUDE.md in place now (breaks resuming).
+- **Who:** Claude (milestone 0)
+- **Revisit if:** —

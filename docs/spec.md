@@ -140,6 +140,15 @@ Two narrow write tools let Claude record business context as Jeff mentions it. T
 - **R9.1** Customer names, emails, phone numbers and other personal fields are dropped at ingest, before the raw payload is stored. Only counts, amounts, times and product or session identifiers are kept.
 - **R9.2** Logs never contain payloads, figures or credentials: only source, counts, durations and error types.
 
+### 4.10 Operations feedback
+
+Failures in the system, and announced changes upstream, flow back into the work queue as GitHub issues. The repo is public, so issues follow §0.
+
+- **R10.1** When a sync run fails, the job creates a GitHub issue labeled `sync-failure`, one per source and error type. A repeat failure comments on the open issue instead of opening another. The next successful run comments that it recovered; Jeff closes the issue.
+- **R10.2** Issue text holds only the source, error type, business-date range, run ID and time. Never figures, payloads, account names or IDs, or credentials. A test proves that a failure carrying payload data produces a clean issue.
+- **R10.3** If filing the issue itself fails, the sync run's own status is unchanged and the failure is still in `sync_log`. Separately, a Cloud Monitoring alert emails Jeff privately on any failed run.
+- **R10.4** Monthly, a scheduled Claude Code session checks the changelogs and deprecation notices for every API and tool in use against what the repo uses (pinned versions, metric mapping). It files `upstream-change` issues with the deadline and affected code, and files nothing when nothing is relevant. Its prompt is kept in the repo. Set up at the end of M1.
+
 ## 5. Interfaces
 
 ### 5.1 MCP tools (Claude's interface)
@@ -161,7 +170,7 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 | Command | Purpose |
 | :- | :- |
-| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.10). Prints rows imported, replaced and removed, and the date range; never prints figures. |
+| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.10) by sending it to the service's `/import` endpoint with the import token. Prints rows imported, replaced and removed, and the date range; never prints figures. |
 | `hub sync <source>` | Incremental run for one source (R1.2). |
 | `hub backfill <source> <from> <to>` | Backfill, chunked (R1.4). |
 | `hub rebuild <source> <from> <to>` | Re-derive facts from stored raw payloads (R1.5). |
@@ -169,11 +178,17 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 ### 5.3 Scheduled jobs
 
-Cloud Scheduler triggers one `hub sync <source>` job per API source, daily at 05:00 Europe/London. Each is its own job execution, so one failure doesn't block the others (R1.6).
+Two Cloud Scheduler jobs (within the free allowance of three):
+- Daily at 05:00 Europe/London, one Cloud Run Job execution with one independent task per API source, each running `hub sync <source>`. A failed task doesn't affect the others (R1.6).
+- Every 4 hours, the Instagram stories poll (R4.6).
 
 ### 5.4 Webhooks
 
 `POST` endpoints on the same service. In M1: Meta's `story_insights` webhook (R4.6), verified with the app secret signature. In M2: Beyonk and Good Till. They verify signatures where the platform signs them, and are idempotent (R5.5).
+
+### 5.5 Import endpoint
+
+`POST /import` on the same service accepts one export file and its source name. It requires its own import token (separate from the MCP token), so database credentials never leave Google Cloud. A request without a valid import token gets HTTP 401 before the body is read.
 
 ## 6. Data and state
 
