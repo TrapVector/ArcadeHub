@@ -227,3 +227,10 @@ Format:
 - **Alternatives:** Recreate the project under `continuearcades.com` (gives franchise admins access and control).
 - **Who:** Jeff (organization ownership facts; keep the personal-account project); Claude (recommendation)
 - **Revisit if:** the franchise's Workspace admins block the company account from authorizing third-party apps (then ask them to allow ArcadeHub, or revisit); or Jeff's role in the organization changes.
+
+## 2026-11-29 — Google Ads API Basic access approved
+- **Context:** Jeff completed brand verification (`arcadehub.trapvector.com`, authorized domain `trapvector.com`) and applied for Basic access on the ArcadeHub Cloud project.
+- **Decision:** Basic access is approved (Jeff, 2026-11-29): 15,000 operations a day on production accounts, far more than daily read-only reporting needs. The M2 Google Ads task no longer waits on access. Still open before that task: whether the franchise's Workspace admins let Jeff's `continuearcades.com` account authorize ArcadeHub.
+- **Alternatives:** —
+- **Who:** Jeff
+- **Revisit if:** Google downgrades or revokes access, or the M2 task finds the OAuth grant blocked.
