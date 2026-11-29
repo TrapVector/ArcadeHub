@@ -20,6 +20,7 @@ This list is the allowed dependency list. Adding anything else needs Jeff's appr
 - **FastMCP**, pinned to an exact version, over Streamable HTTP. Kept to a thin layer over tested functions.
 - **httpx** for every API client: thin clients per source. The only platform SDK is Google's `google-ads` (arrives in M2).
 - **Pydantic v2** for every API response, webhook body, CSV row and tool argument.
+- **pglast**, pinned to an exact version: Postgres's own parser, used only to check `query`'s SQL.
 - **psycopg 3** against **Postgres** (Neon Free in production). Plain SQL migrations in `migrations/`, applied by `hub migrate`. No ORM.
 - **argparse** (standard library) for the `hub` CLI.
 - **pytest**, **ruff** (lint and format), **mypy --strict** with the Pydantic plugin, **gitleaks**, **make**.
