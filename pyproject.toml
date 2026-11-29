@@ -57,7 +57,7 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 
 # PyYAML ships no type hints, and its stubs package isn't in the stack. Only the
 # workflow tests use it (yaml.safe_load), and they check the shapes they read.
