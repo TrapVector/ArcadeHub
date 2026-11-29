@@ -15,6 +15,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -50,8 +51,10 @@ def _free_port() -> int:
 
 
 @contextmanager
-def _server(reader_database_url: str) -> Iterator[str]:
+def _server(reader_database_url: str, log: Path | None = None) -> Iterator[str]:
+    """The server's URL. Its stdout and stderr go to log, if given, to check what it logs."""
     port = _free_port()
+    log_file = None if log is None else log.open("wb")
     env = {
         **os.environ,
         "ARCADEHUB_MCP_TOKEN": TOKEN,
@@ -60,8 +63,8 @@ def _server(reader_database_url: str) -> Iterator[str]:
     proc = subprocess.Popen(
         [sys.executable, "-m", "arcadehub.server", "--port", str(port)],
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL if log_file is None else log_file,
+        stderr=subprocess.PIPE if log is None else subprocess.STDOUT,
     )
     url = f"http://127.0.0.1:{port}/mcp"
     try:
@@ -81,6 +84,8 @@ def _server(reader_database_url: str) -> Iterator[str]:
         proc.wait(timeout=10)
         if proc.stderr:
             proc.stderr.close()
+        if log_file is not None:
+            log_file.close()
 
 
 @pytest.fixture(scope="module")
@@ -100,9 +105,11 @@ def down_server_url() -> Iterator[str]:
 
 
 async def _call(
-    url: str, token: str, tool: str, args: dict[str, Any] | None = None
+    url: str, token: str | None, tool: str, args: dict[str, Any] | None = None
 ) -> tuple[list[str], bool, str]:
-    transport = StreamableHttpTransport(url, headers={"Authorization": f"Bearer {token}"})
+    """Calls a tool with the token as a bearer header, or with none (then it's in the url)."""
+    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+    transport = StreamableHttpTransport(url, headers=headers)
     async with Client(transport) as client:
         tools = await client.list_tools()
         result = await client.call_tool(tool, args or {}, raise_on_error=False)
@@ -150,6 +157,46 @@ def test_rule1_tool_call_with_a_wrong_token_gets_401(server_url: str) -> None:
 def test_rule1_client_with_a_wrong_token_cant_connect(server_url: str) -> None:
     with pytest.raises(Exception, match="error response"):
         asyncio.run(_call(server_url, "wrong-token", "catalogue"))
+
+
+@pytest.mark.parametrize(
+    ("suffix", "headers"),
+    [
+        ("/wrong-token", {}),
+        (f"/{TOKEN}x", {}),
+        ("/wrong-token", {"Authorization": f"Bearer {TOKEN}"}),
+        (f"/{TOKEN}/extra", {}),
+    ],
+    ids=["wrong", "longer", "wrong-path-right-header", "extra-segment"],
+)
+def test_rule1_request_with_a_wrong_token_in_the_path_gets_401(
+    server_url: str, suffix: str, headers: dict[str, str]
+) -> None:
+    response = httpx.post(
+        server_url + suffix, json=INITIALIZE, headers={**MCP_HEADERS, **headers}, timeout=10
+    )
+    assert (response.status_code, response.content) == (401, UNAUTHORIZED_BODY)
+
+
+def test_rule1_client_with_the_token_in_the_url_calls_a_tool(server_url: str) -> None:
+    # As Claude's connector does: no headers, the token as the URL's last part.
+    names, is_error, text = asyncio.run(_call(f"{server_url}/{TOKEN}", None, "catalogue"))
+    assert names == ["catalogue", "query"]
+    assert not is_error
+    assert list(parse_catalogue(text)) == ["views", "sources", "caveats"]
+
+
+def test_r9_2_the_server_never_logs_the_token(reader_url: str, tmp_path: Path) -> None:
+    # Spec R7.1 and R9.2: a token in the URL must not reach the logs, right or wrong.
+    log = tmp_path / "server.log"
+    wrong = "wrong-path-token-" + secrets.token_hex(8)
+    with _server(reader_url, log) as url:
+        asyncio.run(_call(f"{url}/{TOKEN}", None, "catalogue"))
+        httpx.post(f"{url}/{wrong}", json=INITIALIZE, headers=MCP_HEADERS, timeout=10)
+    text = log.read_text()
+    assert "Starting MCP server" in text  # the log was captured
+    assert TOKEN not in text
+    assert wrong not in text
 
 
 def test_rule1_right_token_is_served_and_reports_the_contract_version(server_url: str) -> None:

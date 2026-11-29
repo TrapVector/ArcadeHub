@@ -10,7 +10,7 @@ from starlette.middleware import Middleware
 
 from arcadehub.adapters.secrets import Secret, Secrets
 from arcadehub.core.results import DEFAULT_MAX_ROWS, ToolCallError
-from arcadehub.server.auth import BearerAuthMiddleware
+from arcadehub.server.auth import TokenAuthMiddleware
 from arcadehub.server.tools import catalogue, query
 
 # docs/mcp-api.md "Versioning and migration": reported in the MCP server info.
@@ -49,4 +49,4 @@ def _contract_errors(call: Callable[[], str]) -> str:
 
 
 def http_middleware(secrets: Secrets) -> list[Middleware]:
-    return [Middleware(BearerAuthMiddleware, token=secrets.get(Secret.MCP_TOKEN))]
+    return [Middleware(TokenAuthMiddleware, token=secrets.get(Secret.MCP_TOKEN), mcp_path=MCP_PATH)]

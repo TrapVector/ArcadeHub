@@ -30,6 +30,9 @@ def main() -> int:
         path=MCP_PATH,
         middleware=middleware,
         show_banner=False,
+        # The access log would record each request's path, which can hold the token
+        # (spec R7.1, R9.2).
+        uvicorn_config={"access_log": False},
     )
     return 0
 
