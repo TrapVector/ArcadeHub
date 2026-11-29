@@ -10,4 +10,24 @@
 Thumbs.db
 *.log
 
-# Milestone 1 task 1 adds the stack's build and test output folders here.
+
+
+# Python, uv and tooling output.
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+reports/
+
+# Real exports never enter the repo (spec R5.9). Synthetic fixtures are the exception.
+*.csv
+*.xlsx
+!tests/fixtures/**/*.csv
+!tests/fixtures/**/*.xlsx
