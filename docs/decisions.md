@@ -300,3 +300,14 @@ Format:
 - **Alternatives:** —
 - **Who:** Jeff
 - **Revisit if:** `catalogue` in task 3a shows the descriptions read badly to Claude in practice.
+
+## 2026-11-29 — Task 3: Jeff's answers on auth, freshness and `ping`
+- **Context:** Task 3's Ask first (changes to `docs/mcp-api.md`'s result format), plus wording a person or model reads and a Google Cloud choice.
+- **Decision:**
+  - Freshness line (contract addition, still DRAFT): `# fresh: none` when a result uses no source; `<source>=never` for a source used that has no successful sync yet. The line is always present (rule 2).
+  - The 401 reply, the same for a missing and a wrong token: HTTP 401, `WWW-Authenticate: Bearer`, plain-text body `error: unauthorized: missing or wrong bearer token`.
+  - The temporary `ping` tool (removed in task 3a) checks the server and the database. Description: "Checks that ArcadeHub and its database can be reached. Returns one row: status ok and the server time in UTC." Result columns `status,server_time` with `# fresh: none`. When the database is down: `error: unavailable: the ArcadeHub database can't be reached right now. Try again in a few minutes.`
+  - Production token: the server reads `ARCADEHUB_MCP_TOKEN` everywhere, behind a small secrets adapter (environment implementation plus a fake). Task 5 has Cloud Run fill that variable from a Secret Manager secret; the service account needs only Secret Accessor. A new token takes effect when an instance next starts.
+- **Alternatives:** an empty `# fresh:` line; an empty 401 body; `ping` with no database check; a Secret Manager REST client called at startup.
+- **Who:** Jeff (all four); Claude (drafts and recommendations)
+- **Revisit if:** tokens need rotating without a restart (then add a Secret Manager adapter behind the same interface).
