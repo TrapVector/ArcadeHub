@@ -293,3 +293,14 @@ def test_rule_9_ingest_cannot_write_context_or_rewrite_history(
     db: psycopg.Connection, statement: str
 ) -> None:
     refused(db, INGEST, statement)
+
+
+def test_db_fixture_keeps_tests_independent_first(db: psycopg.Connection) -> None:
+    # Writes inside a nested transaction block, as as_role does.
+    with db.transaction():
+        db.execute(SYNC_RUN)
+
+
+def test_db_fixture_keeps_tests_independent_second(db: psycopg.Connection) -> None:
+    # Runs after the test above (file order): its row must be gone.
+    assert db.execute("SELECT count(*) FROM sync_log").fetchone() == (0,)

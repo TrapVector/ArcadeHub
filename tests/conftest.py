@@ -129,6 +129,9 @@ def migrated_database_url(pg_admin_url: str) -> Iterator[str]:
 def db(migrated_database_url: str) -> Iterator[psycopg.Connection]:
     """A connection to the migrated database whose changes are rolled back after the test."""
     with psycopg.connect(migrated_database_url) as conn:
+        # Start the outer transaction now, so every `with conn.transaction()` in a test is
+        # a savepoint inside it and nothing a test writes survives into the next test.
+        conn.execute("SELECT 1")
         try:
             yield conn
         finally:
