@@ -35,10 +35,10 @@ uv sync                      # install dependencies
 make fmt                     # format and auto-fix lint
 make lint                    # ruff check + ruff format --check
 make types                   # mypy --strict
-make test                    # pytest: unit, contract (synthetic fixtures) and database tests
+make test                    # pytest: unit, contract (synthetic fixtures), lint-rule and database tests
 make e2e                     # starts the MCP server locally and drives it with a real MCP client over HTTP
 make secrets                 # gitleaks
-uv run hub --help            # the CLI: import, sync, backfill, rebuild, migrate
+uv run hub --help            # the CLI; subcommands arrive with their tasks: import, sync, backfill, rebuild, migrate
 make check                   # lint + types + test + e2e + secrets: the definition of done
 ```
 

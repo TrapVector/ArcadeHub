@@ -234,3 +234,18 @@ Format:
 - **Alternatives:** —
 - **Who:** Jeff
 - **Revisit if:** Google downgrades or revokes access, or the M2 task finds the OAuth grant blocked.
+
+## 2026-11-29 — M1 task 1: scaffold, tooling and cloud environment
+- **Context:** Implementation details task 1 leaves open.
+- **Decision:**
+  - Versions pinned: FastMCP 4.2.6 (exact, latest on PyPI); gitleaks 8.30.1 (checksum-verified); Postgres 18, Neon's default major version for new projects (neon.com version policy page, read 2026-11-29). GitHub Actions pinned by commit SHA.
+  - The base image has Postgres 16 only, so the setup script installs 18 from the PGDG apt repository. `apt.postgresql.org` was added to the `arcadehub` environment's allowlist (Jeff approved in the session prompt).
+  - Lint rules use ruff's banned-api (TID251): the "now" bans in `pyproject.toml`, exempting only `clock.py`; the pure-core bans in `src/arcadehub/core/ruff.toml`, which extends the project config. `tests/lint/` proves every banned name with a failing snippet and an allowed counterpart.
+  - Test database: CI uses a `postgres:18` service container (`ARCADEHUB_TEST_PG_ADMIN_URL`); elsewhere the fixture starts a throwaway server on a Unix socket from the installed binaries, as the `postgres` user when running as root. Each run creates and drops its own database. A test fails if the server isn't Neon's major version.
+  - The setup script creates no cluster and starts no daemon. Its text lives in `scripts/cloud-setup.sh` and a copy on the environment (sessions start from `main`, so the environment can't call into the repo before the file is merged).
+  - The placeholder MCP server runs as `python -m arcadehub.server`, not a `hub` subcommand, so no CLI wording is added before it's agreed. `hub` has no subcommands yet.
+  - Async client calls in the e2e test go through `asyncio.run`, to avoid adding a pytest async plugin to the stack.
+  - pytest runs with warnings as errors.
+- **Alternatives:** Postgres 16 from the base image (drifts from Neon); a Docker Postgres in sessions; ruff per-file-ignores instead of a nested config for core; pytest-asyncio.
+- **Who:** Claude (M1 task 1); allowlist host: Jeff
+- **Revisit if:** Neon changes its default major version; ruff's nested-config merging changes and the lint tests fail.
