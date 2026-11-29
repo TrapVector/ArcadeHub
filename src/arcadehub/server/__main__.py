@@ -1,12 +1,18 @@
 """Run the MCP server over Streamable HTTP: python -m arcadehub.server --port N.
 
-Reads ARCADEHUB_MCP_TOKEN and ARCADEHUB_READER_DATABASE_URL (adapters/secrets.py).
+Reads ARCADEHUB_MCP_TOKEN and the reader URL from ARCADEHUB_DB_URLS (adapters/secrets.py).
 """
 
 import argparse
 import sys
 
-from arcadehub.adapters.secrets import EnvSecrets, MissingSecretError, Secret
+from arcadehub.adapters.secrets import (
+    BadSecretError,
+    DbLogin,
+    EnvSecrets,
+    MissingSecretError,
+    database_url,
+)
 from arcadehub.server.app import MCP_PATH, build_server, http_middleware
 
 
@@ -18,8 +24,8 @@ def main() -> int:
     secrets = EnvSecrets()
     try:
         middleware = http_middleware(secrets)
-        reader_url = secrets.get(Secret.READER_DATABASE_URL)
-    except MissingSecretError as e:
+        reader_url = database_url(secrets, DbLogin.READER)
+    except (MissingSecretError, BadSecretError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     mcp = build_server(reader_database_url=reader_url)

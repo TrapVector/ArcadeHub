@@ -58,7 +58,7 @@ def _server(reader_database_url: str, log: Path | None = None) -> Iterator[str]:
     env = {
         **os.environ,
         "ARCADEHUB_MCP_TOKEN": TOKEN,
-        "ARCADEHUB_READER_DATABASE_URL": reader_database_url,
+        "ARCADEHUB_DB_URLS": json.dumps({"reader": reader_database_url}),
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "arcadehub.server", "--port", str(port)],
