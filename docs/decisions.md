@@ -213,3 +213,10 @@ Format:
 - **Alternatives:** —
 - **Who:** Claude (milestone 0, stage 10)
 - **Revisit if:** —
+
+## 2026-11-29 — Google Ads API brand verification on a TrapVector subdomain
+- **Context:** Basic access needs brand verification: a verified domain with a homepage and privacy policy. The arcade's own site may sit on the franchise's domain.
+- **Decision:** Use `arcadehub.trapvector.com` (Jeff's portfolio domain) for the homepage and privacy policy, with `trapvector.com` as the authorized and Search Console-verified domain. The page says plainly that Jeff builds and runs ArcadeHub for Continue Arcades Hemel, reading only its own Ads account, read-only. Steps are in `docs/before-you-start.md`.
+- **Alternatives:** the business's own domain (likely not verifiable); a new domain (a cost, for no benefit).
+- **Who:** Jeff (domain); Claude (steps, from web search; to confirm against Google's docs in M2)
+- **Revisit if:** the review rejects the portfolio domain as not matching the business.

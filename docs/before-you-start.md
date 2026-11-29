@@ -6,7 +6,14 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 
 ## Do now (long lead times)
 
-- [ ] **Apply for Google Ads API Basic access** (needed in M2, but reviews have been slow). In the Google Cloud project from task 5's list below (create the project now if it doesn't exist): APIs & Services → enable the Google Ads API, then apply for Basic access from the Google Ads API Center, including brand verification. Since September 2026 access levels sit on the Cloud project; developer tokens are gone. *Check:* the application shows as submitted. Note the date in `docs/decisions.md`.
+- [ ] **Apply for Google Ads API Basic access** (needed in M2, but reviews take about 5–10 business days). Since September 2026 access levels sit on the Google Cloud project: no developer token and no manager account needed. Steps as found by web search on 2026-11-29 (Google's developer site wasn't reachable from the session):
+  - [x] Google Cloud project `ArcadeHub` created and the Google Ads API enabled (Jeff, 2026-11-29).
+  - [ ] Check the level: APIs & Services → Google Ads API → **Overview**. It should show **Explorer**. Explorer already allows 2,880 operations a day on production accounts, which may be enough for read-only reporting; the M2 task checks.
+  - [ ] Verify `trapvector.com` in Google Search Console as a **Domain** property (DNS TXT record), with the Google account that owns the Cloud project. It covers all subdomains.
+  - [ ] Publish `https://arcadehub.trapvector.com` (public, no login; names "ArcadeHub"; says it's built and run by Jeff for Continue Arcades Hemel and reads only that business's own Ads account, read-only; links the privacy policy) and `https://arcadehub.trapvector.com/privacy`.
+  - [ ] Google Auth Platform → **Branding**: app name ArcadeHub, support email, homepage and privacy policy URLs as above, authorized domain `trapvector.com` (the top domain, not the subdomain). Submit for brand verification.
+  - [ ] Overview → **Upgrade access level**: next level Basic, no brand-verification warnings → **Apply for access**. Describe the use as read-only reporting on the business's own single Ads account, for internal analysis.
+  - *Check:* the Overview page shows the application as submitted, then Basic. Note both dates in `docs/decisions.md`.
 - [ ] **Ask SumUp POS support** (`pos.support.uk.ie@sumup.com`) whether the endpoints for sales need a Vendor-Id, and to enable API access for the store (M2). *Check:* a reply saved somewhere private (not the repo).
 - [ ] **Ask Beyonk** whether webhooks are signed, and about partner API access (M2).
 
