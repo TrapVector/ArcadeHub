@@ -1,0 +1,88 @@
+"""The caveats `catalogue` lists, and `query` attaches for the views a query used (R7.5).
+
+Wording agreed with Jeff (docs/decisions.md, task 3a). Fixed caveats are below; two more are
+worked out from the data by the functions at the end.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+ALL = "all"
+BUSINESS_TIME_ZONE = "Europe/London"
+
+
+@dataclass(frozen=True)
+class Caveat:
+    scope: str  # a v_* view name, or "all"
+    text: str
+
+
+FIXED_CAVEATS: tuple[Caveat, ...] = (
+    Caveat(
+        ALL,
+        "Null means the platform didn't give the metric, not zero. "
+        "Metrics named in below_threshold were withheld by Meta for small counts.",
+    ),
+    Caveat(
+        ALL,
+        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp is inc-VAT; "
+        "conversion_value_gbp is as reported. "
+        "Say so before adding or comparing net and gross figures.",
+    ),
+    Caveat(
+        "v_reach_period",
+        "Reach and frequency are per reported period. "
+        "Never add them across days, periods or platforms.",
+    ),
+    Caveat(
+        "v_content",
+        "Each item's reach is its own lifetime figure. Never add reach across items.",
+    ),
+    Caveat("v_content", "Instagram gives no insights for media inside albums."),
+    Caveat(
+        "v_content_snapshots",
+        "A story with only poll captures (is_final false) may be short of its final numbers.",
+    ),
+    Caveat(
+        "v_organic_daily",
+        "Instagram withholds some metrics for accounts under 100 followers; those are null.",
+    ),
+    Caveat("v_marketing_daily", "meta_ads conversions for the last 28 days may still change."),
+    Caveat("v_takings", "Net amounts are taken as ex-VAT until confirmed against the exports."),
+    Caveat(
+        "v_takings",
+        "Some in-person bookings are paid at the till as MISC, so a total across till and "
+        "bookings may count them twice. Report the two separately.",
+    ),
+)
+
+
+def takings_coverage(source: str, covered_to: date | None) -> Caveat:
+    """R5.10: how far an import source's takings reach."""
+    if covered_to is None:
+        return Caveat("v_takings", f"{source} has no imports yet.")
+    return Caveat(
+        "v_takings",
+        f"{source} takings cover business dates up to {covered_to.isoformat()}. "
+        "Later dates aren't in yet; they aren't zero.",
+    )
+
+
+def account_time_zone(source: str, account_id: str, time_zone: str | None) -> Caveat | None:
+    """R2.2: an account that reports in another time zone, or None if it matches (or is unknown)."""
+    if time_zone is None or time_zone == BUSINESS_TIME_ZONE:
+        return None
+    return Caveat(
+        "v_accounts",
+        f"{source} account {account_id} reports in {time_zone}, not {BUSINESS_TIME_ZONE}, "
+        "so its days don't line up with business dates.",
+    )
+
+
+def for_views(caveats: tuple[Caveat, ...] | list[Caveat], views: set[str]) -> list[str]:
+    """The texts of the caveats scoped to any of `views`, in catalogue order, without repeats."""
+    seen: list[str] = []
+    for caveat in caveats:
+        if caveat.scope in views and caveat.text not in seen:
+            seen.append(caveat.text)
+    return seen
