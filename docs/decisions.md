@@ -362,3 +362,15 @@ Format:
 - **Alternatives:** wrapping the query in `count(*) OVER ()` (re-orders nothing in practice but isn't guaranteed); running it twice for a count; marking every text column untrusted (noisy); refusing repeated column names.
 - **Who:** Claude (M1 task 3a)
 - **Revisit if:** a function Claude needs is missing from the list; the over-marking of computed text gets in Claude's way.
+
+## 2026-11-29 — Task 3a: Jeff's answers on the PR's "For you" items
+- **Context:** The five "For you" items on [PR #7](https://github.com/TrapVector/ArcadeHub/pull/7), after the reflection pass.
+- **Decision:**
+  - The 36 new column definitions in `src/arcadehub/catalogue/views.py` (`doc=None`) stand for now; an audit of the catalogue wording comes later.
+  - Keep pglast, though it is GPLv3-or-later.
+  - The R2.2 time-zone caveat is a global note: scoped `all`, so `catalogue` lists it once and every query over source data carries it (reflection F2). Its wording is unchanged.
+  - The `timeout` message keeps the agreed wording until `metrics` exists; task 11 adds `metrics` to it (spec §7, reflection F3).
+  - `docs/mcp-api.md` is v1. The server reports `arcadehub-tools/v1`.
+- **Alternatives:** the time-zone caveat on every view with `account_id` (repeats per view); keeping it on `v_accounts` only.
+- **Who:** Jeff
+- **Revisit if:** the catalogue wording audit changes definitions (a minor version, v1.1).

@@ -69,11 +69,14 @@ def takings_coverage(source: str, covered_to: date | None) -> Caveat:
 
 
 def account_time_zone(source: str, account_id: str, time_zone: str | None) -> Caveat | None:
-    """R2.2: an account that reports in another time zone, or None if it matches (or is unknown)."""
+    """R2.2: an account that reports in another time zone, or None if it matches (or is unknown).
+
+    Scoped "all", so it is listed once and reaches every query over source data (Jeff, task 3a).
+    """
     if time_zone is None or time_zone == BUSINESS_TIME_ZONE:
         return None
     return Caveat(
-        "v_accounts",
+        ALL,
         f"{source} account {account_id} reports in {time_zone}, not {BUSINESS_TIME_ZONE}, "
         "so its days don't line up with business dates.",
     )

@@ -121,7 +121,7 @@ def test_caveats_section_has_the_fixed_caveats_then_the_data_driven_ones() -> No
         ],
         ["v_takings", "beyonk has no imports yet."],
         [
-            "v_accounts",
+            "all",
             "meta_ads account act_000000001 reports in America/Los_Angeles, not Europe/London, "
             "so its days don't line up with business dates.",
         ],
@@ -130,7 +130,17 @@ def test_caveats_section_has_the_fixed_caveats_then_the_data_driven_ones() -> No
 
 def test_r2_2_an_account_in_london_or_with_no_zone_gets_no_caveat() -> None:
     caveats = parse_catalogue(catalogue_text(STATUSES, ZONES[1:]))["caveats"]
-    assert not any(row[0] == "v_accounts" for row in caveats.data)
+    assert not any("reports in" in row[1] for row in caveats.data)
+
+
+def test_r2_2_the_time_zone_caveat_reaches_queries_over_source_data_only() -> None:
+    note = (
+        "meta_ads account act_000000001 reports in America/Los_Angeles, not Europe/London, "
+        "so its days don't line up with business dates."
+    )
+    for view in ("v_marketing_daily", "v_organic_daily", "v_content", "v_accounts"):
+        assert note in query_context({view}, STATUSES, ZONES)[1], view
+    assert note not in query_context({"v_sync_runs"}, STATUSES, ZONES)[1]
 
 
 def test_query_context_reports_the_sources_and_caveats_of_the_views_used() -> None:
@@ -164,6 +174,8 @@ def test_a_query_context_result_parses() -> None:
         "conversion_value_gbp is as reported. "
         "Say so before adding or comparing net and gross figures.",
         "meta_ads conversions for the last 28 days may still change.",
+        "meta_ads account act_000000001 reports in America/Los_Angeles, not Europe/London, "
+        "so its days don't line up with business dates.",
     ]
 
 
