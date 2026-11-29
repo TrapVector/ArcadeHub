@@ -1,8 +1,9 @@
 """The tool result format and error line (docs/mcp-api.md, "Result format", rules 2-4).
 
 Pure: callers pass in the rows, the freshness of each source used, the caveats that apply
-and the free-text columns. Every tool builds its text through `format_result`, and every
-tool error through `ToolCallError`, so the shape can't drift between tools.
+and the free-text columns. Every tool builds its text through `format_result` (a write
+tool through `format_confirmation`), and every tool error through `ToolCallError`, so the
+shape can't drift between tools.
 """
 
 import csv
@@ -124,6 +125,18 @@ def format_result(
             _cell(value, money=name in money_set) for name, value in zip(columns, row, strict=True)
         )
     return "\n".join(lines) + "\n" + out.getvalue()
+
+
+def format_confirmation(line: str) -> str:
+    """A write tool's result: the `#` lines with no CSV rows, then one `ok: ` line.
+
+    No source is used, so `fresh` is `none`; `rows=0` because there are no CSV data rows
+    (rule 2; docs/decisions.md, task 4).
+    """
+    _check_one_line("confirmation", line)
+    if not line.startswith("ok: "):
+        raise ValueError("a confirmation starts with 'ok: '")
+    return f"# rows=0 truncated=false\n{_fresh_line(())}\n{line}\n"
 
 
 def _fresh_line(fresh: Iterable[Freshness]) -> str:
