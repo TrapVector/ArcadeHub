@@ -275,3 +275,18 @@ Format:
 - **Alternatives:** storing the school period in `dim_calendar` and regenerating it (needs the context role to write the calendar); content reach in `fact_reach_period` with a row per post per day; names stored on fact rows instead of `dim_*` tables; `calendar` as the bank-holiday source name.
 - **Who:** Jeff (all five answers); Claude (drafts and recommendations)
 - **Revisit if:** task 8, 9 or 10 finds Meta's current metrics don't fit these columns (minor version bump).
+
+## 2026-11-29 — Task 2: implementation choices
+- **Context:** Details task 2 leaves open (decide and log).
+- **Decision:**
+  - `hub migrate` applies all pending files in one transaction, under an advisory lock, after checking every applied file is present and unchanged and no new file sorts before an applied one. Postgres DDL is transactional, so a failure applies nothing. Migration files are named `NNNN_lowercase_words.sql`. The default folder is `migrations/` at the repo root (task 5's container must include it).
+  - Roles are `NOLOGIN` group roles created by `0001` if missing (roles are cluster-wide). Task 5 creates the login roles and their statement timeout; group-role settings aren't inherited by members.
+  - The context role gets `SELECT` on the new row's ID column only (needed for `INSERT … RETURNING`) and membership of the reader role (to read the views back). Ingest gets insert-only on `raw_payload` and `fact_content_snapshot`, and no delete on `sync_log`.
+  - `annotations.created_at` and `school_periods.created_at` default to the database's `now()`; "latest wins" uses the generated ID, not the time, so tests don't depend on the clock.
+  - Every business-date column on a fact table, and `dim_content.published_date`, is a foreign key to `dim_calendar` (R6.2 by construction).
+  - Money precision: ad-platform money `numeric(18,6)` (Google reports micros), takings `numeric(12,2)`.
+  - The GOV.UK parser ignores unknown extra fields and fails on missing or malformed known ones.
+  - A contract test parses `docs/schema.md` and compares it with the migrated database, so the doc and migrations can't drift.
+- **Alternatives:** one transaction per file (a half-applied run is possible); login roles created in the migration (passwords would need a home); context role reading `annotations` directly; created_at set from the app's clock.
+- **Who:** Claude (M1 task 2)
+- **Revisit if:** a migration ever needs to run outside a transaction (for example `CREATE INDEX CONCURRENTLY`); the runner grows past about 100 lines (switch to Alembic, per stage 5).
