@@ -34,7 +34,7 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 - [x] **Before task 5 ends — add the connector in Claude.** claude.ai → Settings → Connectors → Add custom connector: the service URL ending `/mcp`, then, in the dialog that follows, the bearer token from Secret Manager as an `Authorization` request header (`Bearer <token>`). Task 5's final message gives exact steps. Custom connectors need a paid Claude plan. *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns a result. **Done 2026-11-30:** the request headers are in a second dialog after name and URL; `catalogue` answered in a new chat, and requests without the right token get 401.
 - [ ] **Before task 6 — exports to hand.** One recent Beyonk export and one SumUp export covering the same week, kept on your machine (never in the repo). The session asks you to read out the column headers only, then you run, or let the session run, the first import.
 - [ ] **Before task 6 — import token for sessions** (only if you want Claude sessions to run imports). The session asks for it through the environment's credential form, for the service's host; the network proxy injects it, and the session never sees it. Locally, it goes in a git-ignored `.env`.
-- [ ] **Before task 7 — GitHub token for failure issues.** github.com → Settings → Developer settings → Fine-grained tokens: repository access to this repo only, permission Issues: read and write, nothing else. Store it in Secret Manager under the name task 7 gives. *Check:* the secret exists; task 7's test issue appears.
+- [ ] **Before task 7 — GitHub token for failure issues.** github.com → Settings → Developer settings → Fine-grained tokens: repository access to this repo only, permission Issues: read and write, nothing else. Store it in Secret Manager as `github-issues-token` (`docs/deploy.md`, step 11 gives the command). *Check:* the secret exists; task 7's test issue appears.
 - [ ] **Before task 8 — Meta app and system user.** In Meta Business Manager: create an app (Business type), add a system user with access to the Page, the Instagram account and the ad account, and generate a long-lived token with `read_insights`, `pages_read_engagement`, `instagram_basic`, `instagram_manage_insights` and `ads_read` (task 8 confirms the current list against Meta's docs). Store the token and the app secret in Secret Manager. *Check:* task 8's connection check passes.
 - [ ] **Before task 9 — Meta webhook.** In the Meta app: Webhooks → Instagram → subscribe to `story_insights` with the callback URL and verify token task 9 gives. *Check:* Meta shows the subscription as active.
 - [ ] **Before task 12 — approve the upstream-watch scheduled task.** Task 12 proposes a monthly scheduled Claude Code session; you approve it.
@@ -46,15 +46,15 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 
 ## Secrets
 
-All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped to stay close to the free allowance (6 active versions); the seventh, `db-owner-url`, costs about $0.06 a month (Secret Manager pricing, read 2026-11-29). Never in the repo, an issue, a PR or a chat.
+All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped to stay close to the free allowance (6 active versions); the seventh, `db-owner-url`, and the eighth, `github-issues-token`, cost about $0.06 a month each (Secret Manager pricing, read 2026-11-29). Never in the repo, an issue, a PR or a chat.
 
 | Secret | What | Needed from | Who can see it |
 | :- | :- | :- | :- |
-| `db-urls` | Neon connection strings for the three logins (`reader`, `context`, `ingest`), as one JSON value | Task 5 | The service's and (from task 7) the sync job's service accounts; Jeff |
+| `db-urls` | Neon connection strings for the three logins (`reader`, `context`, `ingest`), as one JSON value | Task 5 | The service's and the sync job's (`arcadehub-sync`) service accounts; Jeff |
 | `db-owner-url` | Neon owner's direct connection string, for migrations | Task 5 | The migrate job's service account only; Jeff |
 | `mcp-token` | Bearer token for the Claude connector | Task 5 | The service; Jeff (pastes it into Claude's connector settings) |
 | `import-token` | Token for `/import` | Task 6 | The service; Jeff's local `.env`; the cloud environment's credential store if sessions import |
-| `github-issues-token` | Fine-grained token, Issues only, this repo | Task 7 | The job's service account |
+| `github-issues-token` | Fine-grained token, Issues only, this repo | Task 7 | The sync job's service account (`arcadehub-sync`) |
 | `meta-token` | System user token | Task 8 | The job's service account |
 | `meta-app-secret` | App secret, for webhook signatures | Task 9 | The service |
 

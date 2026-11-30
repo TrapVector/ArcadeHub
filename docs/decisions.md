@@ -449,6 +449,38 @@ Format:
 - **Who:** Jeff (setup and checks); Claude (record)
 - **Revisit if:** the next deploy fails at "Deploy the service" (F4).
 
+## 2026-11-30 — Task 7: Jeff's answers on sync, failure issues and Google Cloud
+- **Context:** Task 7's Ask first (issue wording, the `sync-failure` label, the GitHub token), plus the wording, Google Cloud, CI and calendar choices the task raises. Jeff agreed the drafts and recommendations in the session, with the changes below.
+- **Decision:**
+  - **Issues (R10.1, R10.2):** title `Sync failure: <source>, <error_type>`. The body lists source, error type, business dates, run and time, says the error summary is in `sync_log`, and ends with a hidden marker (`<!-- arcadehub-sync-failure source=… error_type=… -->`) that the job uses to find its own open issue. A repeat failure comments `failed again` with the run, time and dates; the next success comments `recovered` once per issue. The job's posts start `🤖 ArcadeHub sync job:`, not `🤖 Claude:`, because Claude didn't write them.
+  - **Error types and summaries** (`catalogue` shows them): `fetch_failed` (names the HTTP status or a timeout, never the body), `bad_format` (names the problem, not the data), `database_error`, `forced_failure`, `unexpected` (names only the exception's type).
+  - **Label:** `sync-failure`, color `B60205`, "A scheduled sync run failed. Opened by the sync job; holds no data."
+  - **Token:** fine-grained, this repo only, Issues read and write; Secret Manager name `github-issues-token`. Jeff creates it.
+  - **Google Cloud:** enable Cloud Scheduler and Cloud Monitoring; service accounts `arcadehub-sync` (reads `db-urls` and `github-issues-token`) and `arcadehub-scheduler` (`roles/run.invoker` on the `arcadehub-sync` job only); the job runs one task per scheduled source with no retries (the next day re-pulls); one scheduler job, `arcadehub-sync-daily`, at 05:00 Europe/London; an email alert on failed executions of `arcadehub-sync`. Alerting is free until 1 Sep 2027, then $0.35 a month per metric reference (pricing page read 2026-11-30); Scheduler's 3 free jobs per billing account cover it.
+  - **Stories scheduler:** deferred to task 9 (the plan is updated).
+  - **Deploy workflow:** each merge also deploys the `arcadehub-sync` job with the new image, without running it.
+  - **Forced failure:** a `--force-failure` flag on `hub sync`, not a test source in `dim_source`.
+  - **Calendar range:** the arcade opened in 2026, so no fact is older than GOV.UK's list. The calendar runs from 1 January of GOV.UK's first listed year to 31 December of its last.
+  - **CLI output:** as drafted in the session (samples in the PR).
+- **Alternatives:** `🤖 Claude:` on the job's posts; a test source with its own `dim_source` row; retries on the job; the stories scheduler now, paused.
+- **Who:** Jeff (answers); Claude (drafts)
+- **Revisit if:** issues get noisy; Google's alerting prices change before September 2027.
+
+## 2026-11-30 — Task 7: implementation choices
+- **Context:** Details task 7 leaves open (decide and log).
+- **Decision:**
+  - **Run lifecycle:** the runner commits a `running` row to `sync_log` first, so even a crash leaves a trace. Raw payloads are committed as soon as a source stores them (R1.5), so a payload the parser then rejects is kept for a rebuild after the fix. Facts and the `success` row commit together; on failure the facts roll back and a `failed` row is committed (R1.1, R1.6, spec §7).
+  - **Error summaries:** only a `SyncError`'s own summary is stored. Any other exception is named by type alone (`Unexpected error (ValueError). …`), and a database error gets a fixed sentence, because their messages can quote values (R1.6, R9.2).
+  - **Bank holidays:** each daily run fetches GOV.UK's whole list, stores it (about 20 KB, so about 7 MB a year in `raw_payload`), and rewrites the calendar for every year the list covers (about 3,650 rows). Backfill and rebuild write only the dates asked that the list covers; dates outside it aren't written, rather than saying "no bank holiday" for an unpublished year. A rebuild with nothing stored fails with a new error type, `no_raw_payload`.
+  - **Counts:** `write_calendar` now returns new and rewritten dates. Every existing date it rewrites counts as updated, changed or not.
+  - **Backfill chunks (R1.4):** each chunk is its own sync run and transaction, and a failed chunk doesn't stop the rest. Re-running one chunk is `hub backfill` with that chunk's dates. The spec's "separate job execution" is read as a separate run: backfills are run by hand, not by the scheduled job.
+  - **Retries:** the GOV.UK client tries 3 times, waiting 2 then 4 seconds, on timeouts, connection errors, 429 and 5xx; other statuses fail at once.
+  - **Issues:** the job finds its own open issue by the hidden marker, not the title, and ignores pull requests the issues endpoint lists. Comments carry hidden markers too, so `recovered` is posted once, and again only after a `failed again`. If `sync_log` itself can't be written, the issue says `Run: not recorded`; if the database can't be reached at all, the command exits 1 with no issue, and the email alert covers it.
+  - **Job tasks:** `hub sync --scheduled` picks `SCHEDULED[CLOUD_RUN_TASK_INDEX]` from `arcadehub.sync.registry`, which is append-only so indexes stay put; a test ties the workflow's `--tasks` to its length.
+  - **Trailing windows (R1.2):** `core/sync_dates.trailing_window` (the last N whole days before today) is ready for the API sources; bank holidays re-pulls everything, so it doesn't use it.
+- **Alternatives:** one transaction for the whole run (a bad payload would be lost); storing exception messages; writing calendar years GOV.UK hasn't published; matching issues by title.
+- **Who:** Claude (M1 task 7)
+- **Revisit if:** `raw_payload` growth matters (store the bank holidays list only when its checksum changes); a source needs runs longer than the job's 10-minute task timeout.
 ## 2026-11-30 — Task 5: reflection F4 resolved
 - **Context:** Reflection F4 on [PR #9](https://github.com/TrapVector/ArcadeHub/pull/9): would a deploy by the Cloud Run Developer account keep the service's invoker IAM check off, or be refused?
 - **Decision:** Resolved. The deploy after [PR #10](https://github.com/TrapVector/ArcadeHub/pull/10) merged, the first since Jeff turned the check off (`docs/deploy.md` step 9), was green at every step. The deploy account keeps Cloud Run Developer; nothing changes.

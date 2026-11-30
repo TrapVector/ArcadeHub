@@ -8,7 +8,8 @@ name: deploy
 # number, which masking doesn't catch. A failing step says only that it failed; the
 # reason is in Cloud Shell (docs/deploy.md, step 8).
 # Nothing here reads or writes data: migrations run inside Google Cloud, as a
-# Cloud Run Job execution, and their output goes to Cloud Logging.
+# Cloud Run Job execution, and their output goes to Cloud Logging. The sync job is
+# deployed here but never run: Cloud Scheduler runs it (docs/deploy.md).
 # tests/deploy/test_deploy_workflow.py guards these rules.
 
 on:
@@ -30,6 +31,7 @@ env:
   REPOSITORY: arcadehub
   SERVICE: arcadehub
   MIGRATE_JOB: arcadehub-migrate
+  SYNC_JOB: arcadehub-sync
 
 jobs:
   deploy:
@@ -84,4 +86,18 @@ jobs:
             --service-account "arcadehub-service@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_DB_URLS=db-urls:latest" \
             --min-instances 0 --max-instances 2 --cpu 1 --memory 512Mi --cpu-throttling \
+            --quiet --no-user-output-enabled >/dev/null 2>&1
+      - name: Deploy the sync job
+        # Updated, never run, here: Cloud Scheduler runs it daily (docs/deploy.md).
+        # One task per scheduled source (arcadehub.sync.registry.SCHEDULED); each task
+        # syncs its own source, so one failing doesn't stop the others. No retries:
+        # the next day's run re-pulls.
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          gcloud run jobs deploy "$SYNC_JOB" --image "$IMAGE" --region "$REGION" \
+            --service-account "arcadehub-sync@$PROJECT.iam.gserviceaccount.com" \
+            --set-secrets "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest" \
+            --command hub --args sync,--scheduled \
+            --tasks 1 --max-retries 0 --task-timeout 10m --cpu 1 --memory 512Mi \
             --quiet --no-user-output-enabled >/dev/null 2>&1

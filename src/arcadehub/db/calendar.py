@@ -9,6 +9,7 @@ from collections.abc import Sequence
 import psycopg
 
 from arcadehub.core.calendar import CalendarRow
+from arcadehub.db.sync_log import RunCounts
 
 _UPSERT = """
 INSERT INTO dim_calendar (
@@ -21,25 +22,34 @@ ON CONFLICT (unit_id, date) DO UPDATE SET
     month_start = EXCLUDED.month_start,
     is_bank_holiday = EXCLUDED.is_bank_holiday,
     bank_holiday_name = EXCLUDED.bank_holiday_name
+RETURNING (xmax = 0) AS inserted
 """
 
 
-def write_calendar(conn: psycopg.Connection, rows: Sequence[CalendarRow]) -> None:
-    """Insert or replace each row. Idempotent: writing the same rows twice changes nothing."""
-    with conn.cursor() as cur:
-        cur.executemany(
-            _UPSERT,
-            [
-                (
-                    r.unit_id,
-                    r.date,
-                    r.dow,
-                    r.dow_name,
-                    r.week_start,
-                    r.month_start,
-                    r.is_bank_holiday,
-                    r.bank_holiday_name,
-                )
-                for r in rows
-            ],
+def write_calendar(conn: psycopg.Connection, rows: Sequence[CalendarRow]) -> RunCounts:
+    """Insert or replace each row. Idempotent: writing the same rows twice changes nothing.
+
+    Returns how many dates were new and how many already had a row (and were rewritten).
+    """
+    params = [
+        (
+            r.unit_id,
+            r.date,
+            r.dow,
+            r.dow_name,
+            r.week_start,
+            r.month_start,
+            r.is_bank_holiday,
+            r.bank_holiday_name,
         )
+        for r in rows
+    ]
+    inserted = 0
+    with conn.cursor() as cur:
+        cur.executemany(_UPSERT, params, returning=True)
+        while True:
+            row = cur.fetchone()
+            inserted += bool(row and row[0])
+            if not cur.nextset():
+                break
+    return RunCounts(inserted=inserted, updated=len(params) - inserted)
