@@ -211,9 +211,10 @@ def test_r5_10_takings_items_carry_the_till_coverage_caveat() -> None:
 
 
 R5_6_CAVEAT = (
-    "A booking can be paid partly on Beyonk and partly at the till (as MISC or a party "
-    "product, such as a deposit or balance), so its full value is split across till and "
-    "bookings. No payment counted in both has been found. Report the two separately."
+    "A booking can be paid on Beyonk, at the till (as MISC or a party product, such as a "
+    "deposit or balance), or partly on each, so its full value can be in either source or "
+    "split across both. No payment counted in both has been found. "
+    "Report the two separately."
 )
 
 
