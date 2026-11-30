@@ -95,7 +95,28 @@ The same works for Beyonk, with `beyonk "$FILE"` in place of the SumUp arguments
 
 ## In a Claude session
 
-A session can run the same command on a file you upload to it (spec R5.9): it passes the file to `hub import` without opening or reading it, and never commits it. The session's environment holds the service URL and the import token (set up at the end of task 6). Ask: "Import this SumUp export for 2026-11-23 to 2026-11-29."
+A session can run the same command on a file you upload to it (spec R5.9): it passes the file to `hub import` without opening or reading it, and never commits it. Set this up once, after the task 6 merge has deployed (`/import` doesn't exist before that).
+
+**1. Get the two values in Cloud Shell.**
+- The service's host: run the first command in `docs/deploy.md` step 16, and keep only the part after `https://`.
+- The import token: `gcloud secrets versions access latest --secret=import-token`
+
+**2. Add them to the `arcadehub` cloud environment.** In a session, open the cloud environment menu in the title bar, then `arcadehub` → **Edit**. Type the values in yourself; never paste them into a chat (the URL is a secret too, spec §0).
+- **Network secrets:** add one for the service's host, with the `Authorization` header, the `Bearer` prefix, and the import token as the value. The network proxy adds it to requests to that host, so a session never sees the token. Saving it also lets sessions reach the host.
+- **Environment variables:**
+
+  ```
+  ARCADEHUB_URL=https://<the service's host>
+  ARCADEHUB_IMPORT_TOKEN=injected-by-proxy
+  ```
+
+  `hub import` won't run without a token value, so the variable holds a placeholder. The proxy replaces it with the real token on the way out.
+
+**3. Use it.** Start a new session (environment changes apply to new sessions), upload the export, and ask, for example: "Import this SumUp export, sales and items, for 2026-11-23 to 2026-11-29." The session replies with the counts, or the rows and columns of any problems. For a long export, ask it to import a month at a time with `--trim`, as in the section above.
+
+Every session on the `arcadehub` environment carries the token, so any of them can import, including task sessions. To keep imports apart, put the same two settings on a separate environment used only for imports.
+
+*Check:* the session's first import prints `Imported …`, and `catalogue` then shows that source's coverage. Don't test with the synthetic fixtures: they would write made-up rows into the real store.
 
 ## Errors
 
