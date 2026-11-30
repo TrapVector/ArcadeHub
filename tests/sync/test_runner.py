@@ -101,9 +101,11 @@ def test_r1_1_running_the_same_range_twice_leaves_each_days_row_count_unchanged(
     conn: psycopg.Connection, owner: psycopg.Connection
 ) -> None:
     source = FakeSource()
-    run_source(conn, FixedClock(NOW), source, "backfill", D("2031-02-01"), D("2031-02-28"))
+    first = run_source(conn, FixedClock(NOW), source, "backfill", D("2031-02-01"), D("2031-02-28"))
     once = _days(owner, "2031-02-01", "2031-02-28")
-    run_source(conn, FixedClock(NOW), source, "backfill", D("2031-02-01"), D("2031-02-28"))
+    again = run_source(conn, FixedClock(NOW), source, "backfill", D("2031-02-01"), D("2031-02-28"))
+    # The second run must succeed: a failed one would also leave the count unchanged.
+    assert (first.ok, again.ok) == (True, True)
     assert _days(owner, "2031-02-01", "2031-02-28") == once == 28
 
 
