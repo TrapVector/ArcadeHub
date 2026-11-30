@@ -69,7 +69,7 @@ def test_catalogue_has_three_named_sections_each_in_the_result_format() -> None:
 
 def test_the_section_line_comes_straight_after_fresh() -> None:
     lines = catalogue_text(STATUSES, ZONES).split("\n")
-    assert lines[:3] == ["# rows=146 truncated=false", "# fresh: none", "# section: views"]
+    assert lines[:3] == ["# rows=163 truncated=false", "# fresh: none", "# section: views"]
 
 
 def test_views_section_lists_every_view_column_with_its_grain_and_definition() -> None:
@@ -146,7 +146,14 @@ def test_r2_2_the_time_zone_caveat_reaches_queries_over_source_data_only() -> No
 def test_query_context_reports_the_sources_and_caveats_of_the_views_used() -> None:
     fresh, caveats = query_context({"v_takings"}, STATUSES, ZONES)
     assert [f.source for f in fresh] == ["sumup", "beyonk"]
-    assert "Net amounts are taken as ex-VAT until confirmed against the exports." in caveats
+    assert (
+        "Bookings have no ex-VAT amount (amount_net_gbp is null), "
+        "so compare till and bookings on amount_gross_gbp."
+    ) in caveats
+    assert (
+        "Bookings have no session dates yet (session_at is null): "
+        "their business_date is the date they were bought."
+    ) in caveats
     assert "beyonk has no imports yet." in caveats
     assert not any("Reach" in c for c in caveats)
 
@@ -170,8 +177,8 @@ def test_a_query_context_result_parses() -> None:
     assert parsed.caveats == [
         "Null means the platform didn't give the metric, not zero. "
         "Metrics named in below_threshold were withheld by Meta for small counts.",
-        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp is inc-VAT; "
-        "conversion_value_gbp is as reported. "
+        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp and fees_gbp are inc-VAT; "
+        "vat_gbp is the VAT itself; conversion_value_gbp is as reported. "
         "Say so before adding or comparing net and gross figures.",
         "meta_ads conversions for the last 28 days may still change.",
         "meta_ads account act_000000001 reports in America/Los_Angeles, not Europe/London, "
@@ -184,3 +191,9 @@ def test_r7_5_caveats_scoped_all_reach_every_query_over_source_data() -> None:
     for view in ("v_takings", "v_content", "v_calendar", "v_accounts"):
         _, caveats = query_context({view}, STATUSES, ZONES)
         assert all(text in caveats for text in all_scoped), view
+
+
+def test_r3_4_takings_items_carry_their_own_caveat_and_only_the_till_is_fresh() -> None:
+    fresh, caveats = query_context({"v_takings_items"}, STATUSES, ZONES)
+    assert [f.source for f in fresh] == ["sumup"]
+    assert "Only till sales have lines so far; bookings have none yet." in caveats

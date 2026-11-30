@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** v1 (agreed 2026-11-29)
+**Version:** v1.1 DRAFT (v1 agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -260,7 +260,7 @@ Grain: one row per item per capture. Daily for 28 days after publishing (R4.5); 
 Unique on source, content, method and `captured_at`; at most one `daily` row per item per `snapshot_date`, and one `webhook` row per story.
 
 ### `fact_takings`
-Grain: one row per till sale or booking, refund included, identified by the source's own ID (R5.2). Task 6 confirms the columns against the real export headers and may adjust them (with a version bump).
+Grain: one row per till sale or booking, refund included, identified by the source's own ID (R5.2). Written by `/import` from the formats in `docs/sumup-export-format.md` and `docs/beyonk-export-format.md`.
 
 | Column | Type | Null | Meaning |
 | :- | :- | :- | :- |
@@ -269,14 +269,34 @@ Grain: one row per till sale or booking, refund included, identified by the sour
 | `kind` | text | no | `sale` or `refund`. |
 | `sold_at` | timestamptz | no | When it was paid (or refunded). |
 | `business_date` | date | no | `sold_at` as a Europe/London date (R2.5). For a refund, the refund's own date (R5.7). |
-| `session_at` | timestamptz | yes | Bookings only: when the visit is. |
-| `session_date` | date | yes | `session_at` as a Europe/London date, with no cut-off (R2.5). |
+| `session_at` | timestamptz | yes | Bookings only: when the visit is. Empty until Beyonk's bookings export is imported (task 6b). |
+| `session_date` | date | yes | `session_at` as a Europe/London date (R2.5). |
 | `original_business_date` | date | yes | Refunds only, when the export gives it: the business date of the sale it refunds (R5.7). |
-| `item_name` | text | yes | **U** Product, ticket or session name as the source shows it. |
+| `item_name` | text | yes | **U** Bookings: what was bought, as Beyonk names it. Null for till sales: their products are listed per line. |
 | `quantity` | integer | yes | Items or tickets in the transaction. |
-| `amount_net_gbp` | numeric(12,2) | no | Amount excluding VAT (R3.4: taken as ex-VAT until confirmed). Negative for a refund. |
+| `amount_net_gbp` | numeric(12,2) | yes | Amount excluding VAT. Null for bookings, whose export has no ex-VAT amount (R3.4). Negative for a refund. |
 | `amount_gross_gbp` | numeric(12,2) | yes | Amount including VAT, when the export gives it. Negative for a refund. |
-| `extra_json` | jsonb | no | Other non-personal columns from the export, by name. |
+| `extra_json` | jsonb | no | Other non-personal columns from the export, by name, and the till's `order_note_mentions_refund` flag. |
+| `fees_gbp` | numeric(12,2) | yes | Bookings only: the fees Beyonk and the card processor kept, including VAT. |
+| `sync_run_id`, `raw_payload_id` | bigint | no | |
+
+### `fact_takings_item`
+Grain: one row per line of a till sale (Beyonk's lines arrive with task 6b). Primary key: `source`, `transaction_id`, `line_no`. A sale's lines are replaced whenever the sale is imported, and go when it goes.
+
+| Column | Type | Null | Meaning |
+| :- | :- | :- | :- |
+| `unit_id`, `source` | text | no | |
+| `transaction_id` | text | no | The sale the line belongs to, in `fact_takings`. |
+| `line_no` | integer | no | 1, 2, … in the export's order within the sale. |
+| `product_id` | text | yes | The source's own product ID. |
+| `item_name` | text | yes | **U** Product name as the source shows it. |
+| `category` | text | yes | **U** Product category as set up on the till. |
+| `quantity` | integer | yes | Items on the line. Negative for a refund. |
+| `vat_rate` | numeric(5,2) | yes | VAT rate in percent, for example 20.00. |
+| `amount_net_gbp` | numeric(12,2) | yes | Line amount excluding VAT. Negative for a refund. |
+| `vat_gbp` | numeric(12,2) | yes | VAT on the line. Negative for a refund. |
+| `amount_gross_gbp` | numeric(12,2) | yes | Line amount including VAT. Negative for a refund. |
+| `extra_json` | jsonb | no | Other non-personal columns from the export, by name, and the `item_note_mentions_party` flag. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
 ### `annotations`
@@ -317,11 +337,12 @@ The only things Claude can read. Each is a plain projection of the tables above,
 | `v_organic_daily` | unit, source, account, date | `unit_id`, `source`, `platform`, `account_id`, `date`, `views`, `interactions`, `profile_visits`, `link_clicks`, `followers`, `follows`, `metrics_json`, `below_threshold` |
 | `v_content` | item | `unit_id`, `source`, `platform`, `account_id`, `content_id`, `content_type`, `published_at`, `published_date`, `permalink`, `caption` **U**, `captured_at`, `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `profile_visits`, `follows`, `metrics_json`, `below_threshold` |
 | `v_content_snapshots` | item, capture | `unit_id`, `source`, `platform`, `content_id`, `content_type`, `capture_method`, `captured_at`, `snapshot_date`, `days_since_published`, `is_final`, `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `profile_visits`, `follows`, `metrics_json`, `below_threshold` |
-| `v_takings` | transaction | `unit_id`, `source`, `platform`, `transaction_id`, `kind`, `sold_at`, `business_date`, `session_at`, `session_date`, `original_business_date`, `item_name` **U**, `quantity`, `amount_net_gbp`, `amount_gross_gbp` |
+| `v_takings` | transaction | `unit_id`, `source`, `platform`, `transaction_id`, `kind`, `sold_at`, `business_date`, `session_at`, `session_date`, `original_business_date`, `item_name` **U**, `quantity`, `amount_net_gbp`, `amount_gross_gbp`, `fees_gbp` |
+| `v_takings_items` | line | `unit_id`, `source`, `platform`, `transaction_id`, `line_no`, `kind`, `sold_at`, `business_date`, `product_id`, `item_name` **U**, `category` **U**, `quantity`, `vat_rate`, `amount_net_gbp`, `vat_gbp`, `amount_gross_gbp` |
 | `v_annotations` | note | `annotation_id`, `unit_id`, `date_from`, `date_to`, `note` **U**, `created_at` |
 | `v_school_periods` | entry | `entry_id`, `unit_id`, `date_from`, `date_to`, `period`, `source_note` **U**, `created_at`, `superseded` (true when a later entry covers all of its dates) |
 
-Not exposed: `raw_payload` (payloads stay out of Claude's reach), `schema_migrations`, `fact_takings.extra_json` (until task 6a shows what's in it).
+Not exposed: `raw_payload` (payloads stay out of Claude's reach), `schema_migrations`, `fact_takings.extra_json` and `fact_takings_item.extra_json` (until task 6a shows what's in them).
 
 ## Roles
 
@@ -369,3 +390,4 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 
 - DRAFT — 2026-11-29 — first draft, M1 task 2.
 - v1 — 2026-11-29 — first agreed version (Jeff, [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)).
+- v1.1 DRAFT — 2026-11-30 — M1 task 6, `migrations/0002_takings_import.sql`: `business_date` without the 04:00 cut-off; `fact_takings.amount_net_gbp` nullable and `fees_gbp` added (R3.4); `fact_takings_item` and `v_takings_items` for till lines.

@@ -149,6 +149,7 @@ SYNC_RUN = (
     [
         "SELECT * FROM v_calendar",
         "SELECT * FROM v_takings",
+        "SELECT * FROM v_takings_items",
         "SELECT * FROM v_annotations",
         "SELECT count(*) FROM v_school_periods",
     ],
@@ -161,6 +162,7 @@ def test_rule_7_reader_can_select_views(db: psycopg.Connection, statement: str) 
     "statement",
     [
         "SELECT * FROM fact_takings",
+        "SELECT * FROM fact_takings_item",
         "SELECT * FROM dim_calendar",
         "SELECT * FROM raw_payload",
         "SELECT * FROM annotations",

@@ -25,8 +25,8 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
     ),
     Caveat(
         ALL,
-        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp is inc-VAT; "
-        "conversion_value_gbp is as reported. "
+        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp and fees_gbp are inc-VAT; "
+        "vat_gbp is the VAT itself; conversion_value_gbp is as reported. "
         "Say so before adding or comparing net and gross figures.",
     ),
     Caveat(
@@ -48,12 +48,22 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
         "Instagram withholds some metrics for accounts under 100 followers; those are null.",
     ),
     Caveat("v_marketing_daily", "meta_ads conversions for the last 28 days may still change."),
-    Caveat("v_takings", "Net amounts are taken as ex-VAT until confirmed against the exports."),
+    Caveat(
+        "v_takings",
+        "Bookings have no ex-VAT amount (amount_net_gbp is null), "
+        "so compare till and bookings on amount_gross_gbp.",
+    ),
+    Caveat(
+        "v_takings",
+        "Bookings have no session dates yet (session_at is null): "
+        "their business_date is the date they were bought.",
+    ),
     Caveat(
         "v_takings",
         "Some in-person bookings are paid at the till as MISC, so a total across till and "
         "bookings may count them twice. Report the two separately.",
     ),
+    Caveat("v_takings_items", "Only till sales have lines so far; bookings have none yet."),
 )
 
 
