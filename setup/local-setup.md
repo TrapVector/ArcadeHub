@@ -25,7 +25,7 @@ In an Ubuntu (WSL) terminal:
    ```
 
    *Check:* `uv run hub import --help` lists `beyonk` and `sumup`.
-4. **The settings.** In Cloud Shell, run the two commands in `docs/deploy.md` step 11: one prints the service's URL, the other the import token. Both are secrets. Copy each straight into `~/ArcadeHub/.env`, nowhere else:
+4. **The settings.** In Cloud Shell, run the two commands in `docs/deploy.md` step 16: one prints the service's URL, the other the import token. Both are secrets. Copy each straight into `~/ArcadeHub/.env`, nowhere else:
 
    ```bash
    cp .env.example .env
