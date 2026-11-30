@@ -1,0 +1,12 @@
+﻿Sales Items,,,,,,,,,,,,,,,,,,,,,,
+Synthetic Outlet,,,,,,,,,,,,,,,,,,,,,,
+02/11/2026 - 08/11/2026,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,
+Sale ID,Sale Date,Sale Time,Order Status,Register,Staff,Product ID,Product Name,Category,Item Type,Quantity,Unit Price,Line Discount,Sale Discount,VAT Description,VAT Rate,Net,VAT,Total,Eat-in/Takeaway,Item Notes,Promotion,Account Code
+s-0001,2026-11-02,14:30:00,COMPLETED,Main Register,Sam Synthetic,p-ticket,Synthetic ticket,Tickets,Product,1,6,0,0,20% VAT,20,5.00,1.00,6.00,,,,
+s-0001,2026-11-02,14:30:00,COMPLETED,Main Register,Sam Synthetic,p-card,Synthetic game card,Cards,Product,1,6,0,0,20% VAT,20,5.00,1.00,6.00,,,,
+s-0002,03/11/2026,00:30,COMPLETED,Main Register,Sam Synthetic,p-drink,Synthetic drink,Drinks,Product,1,0.5,0,0,20% VAT,20,0.42,0.08,0.5,,,,
+s-0003,2026-11-04,11:00:00,COMPLETED,Main Register,Sam Synthetic,p-ticket,Synthetic ticket,Tickets,Product,-1,6,0,0,20% VAT,20,-5.00,-1.00,-6.00,,,,
+s-0004,2026-11-05,16:45:10,VOIDED,Main Register,Sam Synthetic,p-ticket,Synthetic ticket,Tickets,Product,1,6,0,0,20% VAT,20,5.00,1.00,6.00,,,,
+s-0005,2026-11-08,23:59:59,COMPLETED,Main Register,Sam Synthetic,p-misc,MISC,Misc,Product,1,60,0,0,20% VAT,20,50.00,10.00,60.00,,Birthday party - synthetic,,
+,,,,,,,,,,,,,,,,,,,,,,

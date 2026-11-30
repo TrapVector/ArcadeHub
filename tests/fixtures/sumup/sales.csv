@@ -1,0 +1,11 @@
+﻿Sales,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Synthetic Outlet,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+02/11/2026 - 08/11/2026,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Sale ID,Sale Date,Sale Time,Sale Type,Order Status,Outlet,Outlet Tag,Customer Name,Customer Email,Receipt No,Order No,Goodeats Order Reference,Register,Staff,Coupon Amount,Promotion Amount,Line Discount,Sale Discount,Quantity,Net,VAT,Service Charge,Delivery Charge,Total,Tips,Goodeats Transaction fee,Goodeats Refund,Goodeats Refunded AT,Covers,Order Notes,Split By,Split For,Eat-in/Takeaway,Table No,Table Opened At,Table Opened By,Table Opened At Register,Table Billed At,Table Billed By,Booking Provider,Booking Reference,Fulfilment Type,Collection/Dropoff point,Goodeats Accepted At,Goodeats Finished At,Customer Group,Donations
+s-0001,2026-11-02,14:30:00,INSTORE,COMPLETED,Synthetic Outlet,,Casey Customer,casey@example.com,1001,1,,Main Register,Sam Synthetic,,,0,0,2,10.00,2.00,0,0,12.00,0,,,,,,,,,,,,,,,,,,,,,,
+s-0002,03/11/2026,00:30,INSTORE,COMPLETED,Synthetic Outlet,,,,1002,2,,Main Register,Sam Synthetic,,,0,0,1,0.42,0.08,0,0,0.5,0,,,,,,,,,,,,,,,,,,,,,,
+s-0003,2026-11-04,11:00:00,INSTORE,COMPLETED,Synthetic Outlet,,,,1003,3,,Main Register,Sam Synthetic,,,0,0,-1,-5.00,-1.00,0,0,-6.00,0,,,,,Refund - synthetic,,,,,,,,,,,,,,,,,
+s-0004,2026-11-05,16:45:10,INSTORE,VOIDED,Synthetic Outlet,,,,1004,4,,Main Register,Sam Synthetic,,,0,0,1,5.00,1.00,0,0,6.00,0,,,,,,,,,,,,,,,,,,,,,,
+s-0005,2026-11-08,23:59:59,INSTORE,COMPLETED,Synthetic Outlet,,,,1005,5,,Main Register,Sam Synthetic,,,0,0,1,50.00,10.00,0,0,60.00,0,,,,,,,,,,,Sam Synthetic,,,,,SYN-REF-1,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
