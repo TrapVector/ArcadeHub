@@ -46,15 +46,15 @@ Tick items off as you go (edit this file, or tell a session "I've done X; tick i
 
 ## Secrets
 
-All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped to stay close to the free allowance (6 active versions); the seventh, `db-owner-url`, costs about $0.06 a month (Secret Manager pricing, read 2026-11-29). Never in the repo, an issue, a PR or a chat.
+All production secrets live in Google Secret Manager, in the ArcadeHub project. Grouped to stay close to the free allowance (6 active versions); the seventh, `db-owner-url`, and the eighth, `github-issues-token`, cost about $0.06 a month each (Secret Manager pricing, read 2026-11-29). Never in the repo, an issue, a PR or a chat.
 
 | Secret | What | Needed from | Who can see it |
 | :- | :- | :- | :- |
-| `db-urls` | Neon connection strings for the three logins (`reader`, `context`, `ingest`), as one JSON value | Task 5 | The service's and (from task 7) the sync job's service accounts; Jeff |
+| `db-urls` | Neon connection strings for the three logins (`reader`, `context`, `ingest`), as one JSON value | Task 5 | The service's and the sync job's (`arcadehub-sync`) service accounts; Jeff |
 | `db-owner-url` | Neon owner's direct connection string, for migrations | Task 5 | The migrate job's service account only; Jeff |
 | `mcp-token` | Bearer token for the Claude connector | Task 5 | The service; Jeff (pastes it into Claude's connector settings) |
 | `import-token` | Token for `/import` | Task 6 | The service; Jeff's local `.env`; the cloud environment's credential store if sessions import |
-| `github-issues-token` | Fine-grained token, Issues only, this repo | Task 7 | The job's service account |
+| `github-issues-token` | Fine-grained token, Issues only, this repo | Task 7 | The sync job's service account (`arcadehub-sync`) |
 | `meta-token` | System user token | Task 8 | The job's service account |
 | `meta-app-secret` | App secret, for webhook signatures | Task 9 | The service |
 

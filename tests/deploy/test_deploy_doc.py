@@ -24,17 +24,47 @@ def test_github_secrets_named_in_the_doc_are_the_ones_the_workflow_reads() -> No
 
 def test_secret_manager_secrets_the_workflow_mounts_are_created_and_granted() -> None:
     mounted = set(re.findall(r"=([a-z-]+):latest", WORKFLOW))
-    assert mounted == {"db-owner-url", "mcp-token", "db-urls"}
+    assert mounted == {"db-owner-url", "mcp-token", "db-urls", "github-issues-token"}
     for secret in mounted:
         assert f"gcloud secrets create {secret} " in DOC, secret
     assert "for s in mcp-token db-urls; do" in DOC
     assert "add-iam-policy-binding db-owner-url" in DOC
+    assert "for s in db-urls github-issues-token; do" in DOC
 
 
 def test_service_accounts_the_workflow_uses_are_created() -> None:
     used = set(re.findall(r"(arcadehub-[a-z]+)@\$PROJECT", WORKFLOW))
-    assert used == {"arcadehub-service", "arcadehub-migrate"}
+    assert used == {"arcadehub-service", "arcadehub-migrate", "arcadehub-sync"}
     assert "for sa in arcadehub-service arcadehub-migrate arcadehub-deploy; do" in DOC
+    assert "gcloud iam service-accounts create arcadehub-sync " in DOC
+    assert 'SYNC_SA="arcadehub-sync@$PROJECT_ID.iam.gserviceaccount.com"' in DOC
+
+
+def test_the_scheduler_runs_the_sync_job_daily_at_five_london_time() -> None:
+    assert "SYNC_JOB: arcadehub-sync" in WORKFLOW
+    create = re.search(r"gcloud scheduler jobs create http (.+?)\n\n", DOC, re.S)
+    assert create is not None
+    command = create.group(1)
+    assert '--schedule="0 5 * * *"' in command
+    assert '--time-zone="Europe/London"' in command
+    assert "/jobs/arcadehub-sync:run" in command
+    assert '--oauth-service-account-email="$SCHEDULER_SA"' in command
+    assert "gcloud run jobs add-iam-policy-binding arcadehub-sync " in DOC
+    assert "--role=roles/run.invoker" in DOC
+
+
+def test_the_alert_watches_the_sync_job_that_the_workflow_deploys() -> None:
+    assert r"resource.label.job_name=\"arcadehub-sync\"" in DOC
+    assert "run.googleapis.com/job/completed_execution_count" in DOC
+
+
+def test_the_forced_failure_check_uses_the_flag_the_cli_has() -> None:
+    from arcadehub.cli.main import build_parser
+
+    match = re.search(r"--args=(sync,--scheduled,--force-failure)", DOC)
+    assert match is not None
+    args = build_parser().parse_args(match.group(1).split(","))
+    assert (args.command, args.scheduled, args.force_failure) == ("sync", True, True)
 
 
 def test_identity_provider_trusts_only_deploy_yml_on_main() -> None:

@@ -13,10 +13,13 @@ Written in M1 task 5 from Google's and Neon's docs as they read on 2026-11-29. D
 | `arcadehub` | Cloud Run service: the MCP server on `/mcp`, bearer token checked by the app. Scales to zero; at most 2 instances. | `arcadehub-service` (reads `mcp-token`, `db-urls`) |
 | `arcadehub-migrate` | Cloud Run Job: `hub migrate`, run by every deploy before the service is updated. | `arcadehub-migrate` (reads `db-owner-url`) |
 | `arcadehub` (Artifact Registry) | Docker images, one per deployed commit; the 5 newest are kept. | — |
-| GitHub Actions `deploy` | Builds, pushes, migrates, deploys. Signs in by Workload Identity Federation: no keys. | `arcadehub-deploy` |
+| `arcadehub-sync` | Cloud Run Job: one task per scheduled source, each running `hub sync --scheduled` (task 7). Deployed by every merge, run by Cloud Scheduler. No retries. | `arcadehub-sync` (reads `db-urls`, `github-issues-token`) |
+| `arcadehub-sync-daily` | Cloud Scheduler job: runs `arcadehub-sync` at 05:00 Europe/London. | `arcadehub-scheduler` (may run that one job) |
+| Failure alert | Cloud Monitoring policy: emails Jeff when an `arcadehub-sync` execution fails (spec R10.3). | — |
+| GitHub Actions `deploy` | Builds, pushes, migrates, deploys the service and the sync job. Signs in by Workload Identity Federation: no keys. | `arcadehub-deploy` |
 | Neon | Postgres, AWS Europe (London). Logins: `arcadehub_mcp`, `arcadehub_context_login`, `arcadehub_ingest_login`, each in one group role only. | — |
 
-Task 7 adds the `arcadehub-sync` job, its service account and the two Cloud Scheduler jobs.
+Steps 1–10 were task 5's. Steps 11–15 are task 7's: step 11 before its pull request merges (the deploy needs the sync job's account and secret), the rest after. The 4-hourly stories scheduler comes in task 9.
 
 ## Before you start
 
@@ -207,6 +210,116 @@ claude.ai → Settings → Connectors → **Add custom connector**:
 
 *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns its three sections (views, sources, caveats).
 
+## 11. Sync job: token, account and secrets (before task 7 merges)
+
+**The GitHub token.** github.com → Settings → Developer settings → Fine-grained tokens → Generate new token: resource owner `TrapVector`, repository access **Only select repositories** → `ArcadeHub`, permissions **Issues: Read and write** (Metadata: read-only is added by itself), nothing else. Set an expiry you'll notice (a calendar reminder to rotate it). Copy the token, then paste it at the prompt (nothing appears):
+
+```bash
+read -rs -p "GitHub token for sync-failure issues: " GH_TOKEN; echo
+printf '%s' "$GH_TOKEN" | gcloud secrets create github-issues-token --data-file=-
+unset GH_TOKEN
+```
+
+**The job's account**, with its two secrets, and the deploy account allowed to deploy the job as it:
+
+```bash
+SYNC_SA="arcadehub-sync@$PROJECT_ID.iam.gserviceaccount.com"
+gcloud iam service-accounts create arcadehub-sync --display-name=arcadehub-sync
+for s in db-urls github-issues-token; do
+  gcloud secrets add-iam-policy-binding "$s" --role=roles/secretmanager.secretAccessor \
+    --member="serviceAccount:$SYNC_SA"
+done
+gcloud iam service-accounts add-iam-policy-binding "$SYNC_SA" \
+  --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
+```
+
+The job reads `db-urls` but connects only with its `ingest` login.
+
+*Check:*
+- `gcloud secrets list --format='value(name)'` adds `github-issues-token`.
+- `gcloud secrets get-iam-policy github-issues-token --format='value(bindings.members)'` shows only `arcadehub-sync`; for `db-urls` it shows `arcadehub-service` and `arcadehub-sync`.
+
+## 12. First sync run (after task 7 merges)
+
+The merge's deploy creates the `arcadehub-sync` job without running it. Run it once by hand:
+
+```bash
+gcloud run jobs execute arcadehub-sync --region="$REGION" --wait
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="arcadehub-sync"' \
+  --limit=5 --format='value(textPayload)'
+```
+
+*Check:* the log shows `bank_holidays: success. Run …, … rows written (…).`, and in a new claude.ai chat, `catalogue` lists `bank_holidays` with its coverage and last successful sync.
+
+## 13. Daily schedule
+
+Cloud Scheduler runs the job at 05:00 London time (spec §5.3), as an account that may run that one job and nothing else.
+
+```bash
+gcloud services enable cloudscheduler.googleapis.com
+SCHEDULER_SA="arcadehub-scheduler@$PROJECT_ID.iam.gserviceaccount.com"
+gcloud iam service-accounts create arcadehub-scheduler --display-name=arcadehub-scheduler
+gcloud run jobs add-iam-policy-binding arcadehub-sync --region="$REGION" \
+  --member="serviceAccount:$SCHEDULER_SA" --role=roles/run.invoker
+gcloud scheduler jobs create http arcadehub-sync-daily --location="$REGION" \
+  --schedule="0 5 * * *" --time-zone="Europe/London" \
+  --uri="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/arcadehub-sync:run" \
+  --http-method=POST --oauth-service-account-email="$SCHEDULER_SA"
+```
+
+*Check:*
+- `gcloud scheduler jobs describe arcadehub-sync-daily --location="$REGION" --format='value(schedule,timeZone,state)'` prints `0 5 * * *`, `Europe/London`, `ENABLED`.
+- `gcloud scheduler jobs run arcadehub-sync-daily --location="$REGION"`, then a minute later `gcloud run jobs executions list --job=arcadehub-sync --region="$REGION" --limit=1` shows a new execution.
+
+## 14. Failure alert
+
+An email to you whenever an `arcadehub-sync` execution fails (spec R10.3), even if filing the GitHub issue fails too. Type your email address at the prompt; it stays in Cloud Monitoring.
+
+```bash
+gcloud services enable monitoring.googleapis.com
+read -r -p "Email for ArcadeHub alerts: " ALERT_EMAIL
+gcloud beta monitoring channels create --display-name="ArcadeHub alerts" \
+  --type=email --channel-labels=email_address="$ALERT_EMAIL"
+CHANNEL="$(gcloud beta monitoring channels list --filter='displayName="ArcadeHub alerts"' --format='value(name)')"
+cat > /tmp/sync-alert.json <<EOF
+{
+  "displayName": "ArcadeHub sync failed",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "A failed arcadehub-sync execution",
+    "conditionThreshold": {
+      "filter": "resource.type=\"cloud_run_job\" AND resource.label.job_name=\"arcadehub-sync\" AND metric.type=\"run.googleapis.com/job/completed_execution_count\" AND metric.label.result=\"failed\"",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 0,
+      "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }],
+  "notificationChannels": ["$CHANNEL"]
+}
+EOF
+gcloud monitoring policies create --policy-from-file=/tmp/sync-alert.json
+```
+
+Google's docs don't list the values of the metric's `result` label, so step 15 proves `failed` is right. If no email comes, open Metrics Explorer → *Cloud Run Job* → *Completed execution count*, group by `result`, and fix the filter's value.
+
+*Check:* `gcloud monitoring policies list --format='value(displayName,enabled)'` shows `ArcadeHub sync failed` and `True`.
+
+## 15. Check failure reporting
+
+Task 7's "Done when". `--force-failure` fails the run before it fetches anything.
+
+```bash
+gcloud run jobs execute arcadehub-sync --region="$REGION" --args=sync,--scheduled,--force-failure --wait
+```
+
+*Check, in order:*
+1. GitHub → Issues: one issue, `Sync failure: bank_holidays, forced_failure`, labeled `sync-failure`, holding only the source, error type, dates, run and time.
+2. Run the same command again: the issue gets a `failed again` comment, and no second issue opens.
+3. Run `gcloud run jobs execute arcadehub-sync --region="$REGION" --wait`: the issue gets one `recovered` comment. Close it.
+4. An email titled with `ArcadeHub sync failed` arrived within a few minutes of the first run.
+
 ## Changing the token
 
 ```bash
@@ -218,4 +331,4 @@ The service reads secrets when an instance starts, so the second command starts 
 
 ## Cost
 
-Within free tiers at this volume (pricing pages, read 2026-11-29): Cloud Run's free tier covers `europe-west2`, scales to zero and caps at 2 instances; Artifact Registry is free up to 0.5 GiB; Secret Manager is free for 6 active versions, and the seventh (`db-owner-url`) is about $0.06 a month; Neon Free has 100 compute-hours a month and pauses when they run out rather than charging. The £10 budget alert catches anything unexpected.
+Within free tiers at this volume (pricing pages, read 2026-11-29): Cloud Run's free tier covers `europe-west2`, scales to zero and caps at 2 instances; Artifact Registry is free up to 0.5 GiB; Secret Manager is free for 6 active versions, and the seventh (`db-owner-url`) is about $0.06 a month; Neon Free has 100 compute-hours a month and pauses when they run out rather than charging. Task 7 (pages read 2026-11-30): Cloud Scheduler gives 3 free jobs per billing account, and this is the first; the sync job's few seconds a day are inside Cloud Run's free tier for jobs; `github-issues-token` is an eighth secret version, about another $0.06 a month; alerting policies are free until 1 September 2027, then $0.35 a month per metric in a policy (one here). The £10 budget alert catches anything unexpected.

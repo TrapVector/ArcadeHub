@@ -44,6 +44,10 @@ def _command(prefix: str) -> str:
     return match
 
 
+MIGRATE_DEPLOY = 'gcloud run jobs deploy "$MIGRATE_JOB"'
+SYNC_DEPLOY = 'gcloud run jobs deploy "$SYNC_JOB"'
+
+
 def _flag(command: str, name: str) -> str:
     m = re.search(rf"{re.escape(name)}[ =](\"[^\"]*\"|\S+)", command)
     assert m is not None, f"{name} missing from: {command}"
@@ -144,15 +148,37 @@ def test_actions_never_runs_hub_or_touches_data() -> None:
 # --- what it deploys ---------------------------------------------------------------
 
 
-def test_migrates_and_waits_before_deploying_the_service() -> None:
-    steps = ("gcloud run jobs deploy", "gcloud run jobs execute", "gcloud run deploy")
+def test_migrates_and_waits_before_deploying_the_service_then_the_sync_job() -> None:
+    steps = (MIGRATE_DEPLOY, "gcloud run jobs execute", "gcloud run deploy", SYNC_DEPLOY)
     seen = [p for c in ALL_COMMANDS for p in steps if c.startswith(p)]
     assert seen == list(steps)
     assert "--wait" in _command("gcloud run jobs execute")
+    assert '"$MIGRATE_JOB"' in _command("gcloud run jobs execute")
+
+
+def test_the_sync_job_is_deployed_but_never_run_here() -> None:
+    executes = [c for c in ALL_COMMANDS if c.startswith("gcloud run jobs execute")]
+    assert all("$SYNC_JOB" not in c for c in executes)
+
+
+def test_sync_job_runs_one_task_per_scheduled_source_with_the_ingest_secrets() -> None:
+    from arcadehub.sync.registry import SCHEDULED
+
+    job = _command(SYNC_DEPLOY)
+    assert WORKFLOW["env"]["SYNC_JOB"] == "arcadehub-sync"
+    assert _flag(job, "--command") == "hub"
+    assert _flag(job, "--args") == "sync,--scheduled"
+    assert _flag(job, "--tasks") == str(len(SCHEDULED))
+    assert _flag(job, "--max-retries") == "0"
+    assert _flag(job, "--region") == "$REGION"
+    assert _flag(job, "--service-account").startswith("arcadehub-sync@")
+    assert _flag(job, "--set-secrets") == (
+        "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest"
+    )
 
 
 def test_migrate_job_runs_hub_migrate_as_the_owner_only() -> None:
-    job = _command("gcloud run jobs deploy")
+    job = _command(MIGRATE_DEPLOY)
     assert _flag(job, "--command") == "hub"
     assert _flag(job, "--args") == "migrate"
     assert _flag(job, "--set-secrets") == "ARCADEHUB_DATABASE_URL=db-owner-url:latest"
@@ -168,6 +194,7 @@ def test_service_has_the_agreed_flags() -> None:
         "REPOSITORY": "arcadehub",
         "SERVICE": "arcadehub",
         "MIGRATE_JOB": "arcadehub-migrate",
+        "SYNC_JOB": "arcadehub-sync",
     }
     assert _flag(service, "--region") == "$REGION"
     assert _flag(service, "--service-account").startswith("arcadehub-service@")
@@ -181,8 +208,9 @@ def test_service_has_the_agreed_flags() -> None:
     assert "--cpu-throttling" in service.split()
 
 
-def test_service_never_holds_the_owner_login() -> None:
+def test_only_the_migrate_job_holds_the_owner_login() -> None:
     assert "db-owner-url" not in _command("gcloud run deploy")
+    assert "db-owner-url" not in _command(SYNC_DEPLOY)
 
 
 @pytest.mark.parametrize(
