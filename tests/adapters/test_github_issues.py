@@ -1,6 +1,7 @@
 """The GitHub issues client against a fake transport: calls, paging and safe errors."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -95,7 +96,7 @@ def test_r10_3_an_unexpected_2xx_body_is_a_github_error(
     call: str, body: bytes, message: str
 ) -> None:
     client = _client(lambda r: httpx.Response(200, content=body))
-    calls = {
+    calls: dict[str, Callable[[], object]] = {
         "open_issues": lambda: client.open_issues("sync-failure"),
         "create_issue": lambda: client.create_issue("T", "B", "sync-failure"),
         "comments": lambda: client.comments(1),
