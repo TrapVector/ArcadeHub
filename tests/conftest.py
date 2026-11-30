@@ -167,3 +167,10 @@ def context_url(migrated_database_url: str) -> Iterator[str]:
     """A login role in the context-write group (add_annotation, set_school_period)."""
     with _login_in_group(migrated_database_url, "arcadehub_context") as url:
         yield url
+
+
+@pytest.fixture(scope="module")
+def ingest_url(migrated_database_url: str) -> Iterator[str]:
+    """A login role in the ingest group (the sync job and /import)."""
+    with _login_in_group(migrated_database_url, "arcadehub_ingest") as url:
+        yield url
