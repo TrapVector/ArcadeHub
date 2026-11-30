@@ -93,7 +93,8 @@ def test_r9_1_personal_columns_are_dropped_from_the_raw_copy() -> None:
     assert len(raw.rows) == 5
     for row in raw.rows:
         assert not set(PERSONAL) & set(row)
-    assert set(raw.rows[0]) == set(FORMAT.columns) - set(PERSONAL)
+    # Empty cells aren't kept; everything else is.
+    assert set(raw.rows[0]) == set(FORMAT.columns) - set(PERSONAL) - {"source_transaction_id"}
     flat = repr(raw.rows)
     assert "example.com" not in flat
     assert "Test Person" not in flat
@@ -243,3 +244,12 @@ def test_rule_10_trim_drops_rows_outside_and_counts_them() -> None:
 
 def test_rule_10_the_last_second_of_the_last_day_is_inside() -> None:
     assert parse(FIXTURE, WEEK).takings[-1].sold_at == datetime(2026, 11, 8, 23, 59, 59, tzinfo=UTC)
+
+
+def test_rule_10_trimmed_rows_arent_checked() -> None:
+    # A long export imported a month at a time: rows outside the month are dropped
+    # before they're checked, so a problem there doesn't block this month.
+    data = edit(2, "amount", "not money")  # 2 November, outside the range below
+    parsed = parse(data, ImportRange(date(2026, 11, 3), date(2026, 11, 8), trim=True))
+    assert parsed.trimmed == 1
+    assert len(parsed.takings) == 4

@@ -85,7 +85,7 @@ The import reads both files first. Any problem means nothing is imported, and th
 5. `Order Status` is `COMPLETED` or `VOIDED`.
 6. Sales: `Net` and `Total` are money, `VAT` money or empty, `Quantity` a count or empty.
 7. Items: `Sale ID` is a sale in the Sales file. `Net` and `Total` are money, `VAT` money or empty, `Quantity` a count or empty, `VAT Rate` a decimal or empty.
-8. Every sale's `Sale Date` is within `--from` to `--to`. With `--trim`, sales outside are dropped and counted instead, with their lines.
+8. Every sale's `Sale Date` is within `--from` to `--to`. With `--trim`, sales outside are dropped and counted instead, with their lines, before any other rule is checked, so a long export can be imported a month at a time.
 
 Lines of voided or trimmed sales are dropped with their sale.
 

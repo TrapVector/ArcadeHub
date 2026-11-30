@@ -13,7 +13,7 @@ Pure: everything takes the file's bytes and the import's range as arguments.
 import csv
 import io
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -125,7 +125,7 @@ def _optional_count(value: Any) -> int | None:
     return int(text)
 
 
-def _utc_time(value: Any) -> datetime:
+def read_utc_time(value: Any) -> datetime:
     text = _required(value)
     if not _UTC_TIME.fullmatch(text):
         raise _bad("not a UTC time like 2026-11-02T10:15:00Z")
@@ -135,7 +135,7 @@ def _utc_time(value: Any) -> datetime:
         raise _bad("not a real date and time") from None
 
 
-def _uk_date(value: Any) -> date:
+def read_uk_date(value: Any) -> date:
     text = _required(value)
     iso, uk = _ISO_DATE.fullmatch(text), _UK_DATE.fullmatch(text)
     try:
@@ -165,8 +165,8 @@ Money = Annotated[Decimal, BeforeValidator(_money)]
 OptionalMoney = Annotated[Decimal | None, BeforeValidator(_optional_money)]
 OptionalDecimal = Annotated[Decimal | None, BeforeValidator(_optional_decimal)]
 OptionalCount = Annotated[int | None, BeforeValidator(_optional_count)]
-UtcTime = Annotated[datetime, BeforeValidator(_utc_time)]
-UkDate = Annotated[date, BeforeValidator(_uk_date)]
+UtcTime = Annotated[datetime, BeforeValidator(read_utc_time)]
+UkDate = Annotated[date, BeforeValidator(read_uk_date)]
 ClockTime = Annotated[time, BeforeValidator(_clock_time)]
 
 
@@ -198,7 +198,7 @@ class CsvFormat:
 @dataclass(frozen=True)
 class CsvRecord:
     row: int  # spreadsheet row number
-    values: dict[str, str]
+    values: dict[str, str]  # non-empty cells only: an export row is mostly empty cells
 
 
 def read_csv(
@@ -238,8 +238,8 @@ def read_csv(
             raise InvalidImportError(
                 [Problem("has more values than the header has columns.", file=file, row=row)]
             )
-        padded = values + [""] * (len(header) - len(values))
-        rows.append(CsvRecord(row, dict(zip(header, padded, strict=False))))
+        cells = {h: v for h, v in zip(header, values, strict=False) if v.strip()}
+        rows.append(CsvRecord(row, cells))
     return rows
 
 
@@ -276,6 +276,10 @@ def _check_header(
     )
 
 
+# A row only holds its non-empty cells, so an empty required cell is a missing key.
+_REASONS = {"missing": "is empty"}
+
+
 def validate_rows[M: BaseModel](
     records: Sequence[CsvRecord], model: type[M], *, file: str | None = None
 ) -> tuple[list[tuple[CsvRecord, M]], list[Problem]]:
@@ -288,7 +292,9 @@ def validate_rows[M: BaseModel](
         except ValidationError as e:
             for err in e.errors(include_input=False, include_url=False):
                 column = str(err["loc"][0]) if err["loc"] else None
-                reason = err["msg"] if err["type"] == "arcadehub_value" else "isn't valid"
+                reason = _REASONS.get(err["type"], "isn't valid")
+                if err["type"] == "arcadehub_value":
+                    reason = err["msg"]
                 problems.append(Problem(reason + ".", file=file, row=record.row, column=column))
     return good, problems
 
@@ -449,3 +455,26 @@ def failure_lines(lines: Sequence[str], total: int) -> list[str]:
     """
     head = "1 problem" if total == 1 else f"{_n(total)} problems"
     return [f"Nothing imported: {head}.", *lines]
+
+
+def drop_outside[T](
+    items: Sequence[T], rng: ImportRange, day_of: Callable[[T], date | None]
+) -> tuple[list[T], int]:
+    """With --trim, the items whose day is outside the range are dropped before they're
+    checked, so importing a long export a month at a time needs a month's memory.
+
+    An item whose day can't be read is kept, so its check reports it. Without --trim
+    nothing is dropped here: rows outside the range are reported by the parser.
+    """
+    if not rng.trim:
+        return list(items), 0
+    kept = [i for i in items if (d := day_of(i)) is None or rng.date_from <= d <= rng.date_to]
+    return kept, len(items) - len(kept)
+
+
+def cell_day(read: Callable[[Any], date], value: str | None) -> date | None:
+    """A cell's date by a value type's reader, or None when it can't be read."""
+    try:
+        return read(value or "")
+    except PydanticCustomError:
+        return None

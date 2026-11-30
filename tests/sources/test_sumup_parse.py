@@ -272,3 +272,11 @@ def test_rule_8_trim_drops_sales_outside_with_their_lines() -> None:
     assert parsed.trimmed == 2
     assert [t.transaction_id for t in parsed.takings] == ["s-0002", "s-0003"]
     assert {ln.transaction_id for ln in parsed.lines} == {"s-0002", "s-0003"}
+
+
+def test_rule_8_trimmed_sales_and_their_lines_arent_checked() -> None:
+    sales = edit(SALES, 6, "Net", "not money")  # s-0001, 2 November
+    items = edit(ITEMS, 6, "Total", "not money")  # its first line
+    parsed = parse(sales, items, ImportRange(date(2026, 11, 3), date(2026, 11, 8), trim=True))
+    assert parsed.trimmed == 1
+    assert "s-0001" not in {t.transaction_id for t in parsed.takings}

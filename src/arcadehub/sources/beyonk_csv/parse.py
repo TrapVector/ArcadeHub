@@ -4,12 +4,15 @@ Pure: bytes and a range in, a ParsedImport out, or InvalidImportError listing ev
 """
 
 from dataclasses import replace
-from typing import Literal
+from datetime import date
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
+from arcadehub.core.calendar import sale_business_date
 from arcadehub.core.imports import (
     CsvFormat,
+    CsvRecord,
     ImportRange,
     InvalidImportError,
     Money,
@@ -21,8 +24,11 @@ from arcadehub.core.imports import (
     RequiredText,
     Taking,
     UtcTime,
+    cell_day,
+    drop_outside,
     non_empty,
     read_csv,
+    read_utc_time,
     validate_rows,
     without,
 )
@@ -64,33 +70,34 @@ EXTRA = (
 
 
 class BeyonkRow(BaseModel):
-    """One row, as the format doc types it. Columns not named here are checked as text."""
+    """One row, as the format doc types it. An empty cell is absent, so optional fields
+    default to None."""
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     type: RequiredText
     created_utc: UtcTime
     transaction_id: RequiredText
-    source_transaction_id: OptionalText
+    source_transaction_id: OptionalText = None
     currency: RequiredText
     amount: Money
-    net_processing_fee: OptionalMoney
-    net_beyonk_fee: OptionalMoney
-    beyonk_vat: OptionalMoney
-    gross_fees: OptionalMoney
-    net_revenue: OptionalMoney
-    description: OptionalText = Field(default=None)
+    net_processing_fee: OptionalMoney = None
+    net_beyonk_fee: OptionalMoney = None
+    beyonk_vat: OptionalMoney = None
+    gross_fees: OptionalMoney = None
+    net_revenue: OptionalMoney = None
+    description: OptionalText = None
 
 
 def parse(data: bytes, rng: ImportRange) -> ParsedImport:
     records = read_csv(data, FORMAT)
     if not records:
         raise InvalidImportError([Problem("The file has no rows.")])
-    rows, problems = validate_rows(records, BeyonkRow)
+    inside, trimmed = drop_outside(records, rng, _day)
+    rows, problems = validate_rows(inside, BeyonkRow)
 
     seen: set[str] = set()
     takings: list[Taking] = []
-    trimmed = 0
     for record, row in rows:
         r = record.row
         kind: Literal["sale", "refund"]
@@ -146,3 +153,12 @@ def parse(data: bytes, rng: ImportRange) -> ParsedImport:
     ]
     raw = RawFile("transactions file", [without(rec.values, PERSONAL) for rec in records])
     return ParsedImport("beyonk", rng, takings, raw=[raw], trimmed=trimmed)
+
+
+def _day(record: CsvRecord) -> date | None:
+    """A row's UK date for --trim, or None if created_utc can't be read."""
+    return cell_day(_uk_day, record.values.get("created_utc"))
+
+
+def _uk_day(value: Any) -> date:
+    return sale_business_date(read_utc_time(value))

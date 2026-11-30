@@ -69,7 +69,7 @@ The import reads the whole file first. Any problem means nothing is imported, an
 7. `amount` is money; the other money columns are money or empty.
 8. A charge's `amount` is zero or more; a refund's is zero or less.
 9. A refund has a `source_transaction_id`.
-10. Every row's UK date is within `--from` to `--to`. With `--trim`, rows outside are dropped and counted instead.
+10. Every row's UK date is within `--from` to `--to`. With `--trim`, rows outside are dropped and counted instead, before any other rule is checked, so a long export can be imported a month at a time.
 
 ## How an import changes the store
 

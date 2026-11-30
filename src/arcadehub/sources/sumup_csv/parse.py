@@ -28,12 +28,14 @@ from arcadehub.core.imports import (
     Taking,
     TakingLine,
     UkDate,
+    cell_day,
+    drop_outside,
     mentions,
     non_empty,
     read_csv,
+    read_uk_date,
     uk_local_to_utc,
     validate_rows,
-    without,
 )
 
 SALES_FILE = "Sales file"
@@ -162,26 +164,26 @@ class SaleRow(BaseModel):
     sale_date: UkDate = Field(alias="Sale Date")
     sale_time: ClockTime = Field(alias="Sale Time")
     order_status: RequiredText = Field(alias="Order Status")
-    quantity: OptionalCount = Field(alias="Quantity")
+    quantity: OptionalCount = Field(default=None, alias="Quantity")
     net: Money = Field(alias="Net")
-    vat: OptionalMoney = Field(alias="VAT")
+    vat: OptionalMoney = Field(default=None, alias="VAT")
     total: Money = Field(alias="Total")
-    order_notes: OptionalText = Field(alias="Order Notes")
+    order_notes: OptionalText = Field(default=None, alias="Order Notes")
 
 
 class ItemRow(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     sale_id: RequiredText = Field(alias="Sale ID")
-    product_id: OptionalText = Field(alias="Product ID")
-    product_name: OptionalText = Field(alias="Product Name")
-    category: OptionalText = Field(alias="Category")
-    quantity: OptionalCount = Field(alias="Quantity")
-    vat_rate: OptionalDecimal = Field(alias="VAT Rate")
+    product_id: OptionalText = Field(default=None, alias="Product ID")
+    product_name: OptionalText = Field(default=None, alias="Product Name")
+    category: OptionalText = Field(default=None, alias="Category")
+    quantity: OptionalCount = Field(default=None, alias="Quantity")
+    vat_rate: OptionalDecimal = Field(default=None, alias="VAT Rate")
     net: Money = Field(alias="Net")
-    vat: OptionalMoney = Field(alias="VAT")
+    vat: OptionalMoney = Field(default=None, alias="VAT")
     total: Money = Field(alias="Total")
-    item_notes: OptionalText = Field(alias="Item Notes")
+    item_notes: OptionalText = Field(default=None, alias="Item Notes")
 
 
 def parse(sales: bytes, items: bytes, rng: ImportRange) -> ParsedImport:
@@ -193,14 +195,23 @@ def parse(sales: bytes, items: bytes, rng: ImportRange) -> ParsedImport:
     if not sale_records:
         raise InvalidImportError([Problem("has no rows.", file=SALES_FILE)])
 
-    sale_rows, sale_problems = validate_rows(sale_records, SaleRow, file=SALES_FILE)
-    item_rows, item_problems = validate_rows(item_records, ItemRow, file=ITEMS_FILE)
+    all_ids: set[str] = {r.values.get("Sale ID", "").strip() for r in sale_records}
+    inside, trimmed = drop_outside(
+        sale_records, rng, lambda r: cell_day(read_uk_date, r.values.get("Sale Date"))
+    )
+    inside_ids = {r.values.get("Sale ID", "").strip() for r in inside}
+    item_inside = [
+        r
+        for r in item_records
+        if (sale := r.values.get("Sale ID", "").strip()) in inside_ids or sale not in all_ids
+    ]
+    sale_rows, sale_problems = validate_rows(inside, SaleRow, file=SALES_FILE)
+    item_rows, item_problems = validate_rows(item_inside, ItemRow, file=ITEMS_FILE)
 
     takings: list[Taking] = []
-    all_ids: set[str] = {r.values.get("Sale ID", "").strip() for r in sale_records}
     kept: set[str] = set()
     seen: set[str] = set()
-    voided = trimmed = 0
+    voided = 0
     for record, row in sale_rows:
         r = record.row
         if row.sale_id in seen:
@@ -291,6 +302,7 @@ def parse(sales: bytes, items: bytes, rng: ImportRange) -> ParsedImport:
     )
     if problems:
         raise InvalidImportError(problems)
+    del sale_rows, item_rows  # a first import can be months of rows: free the models
     raw = [
         RawFile("Sales file", [_raw(rec.values, SALES_PERSONAL) for rec in sale_records]),
         RawFile("Sales Items file", [_raw(rec.values, ITEMS_PERSONAL) for rec in item_records]),
@@ -311,10 +323,16 @@ def _read(
 
 
 def _raw(values: dict[str, str], personal: tuple[str, ...]) -> dict[str, object]:
-    """A row minus its personal columns, with the notes' flag in place of the notes (R9.1)."""
-    row: dict[str, object] = dict(without(values, personal))
-    if "Order Notes" in values:
-        row[REFUND_FLAG] = mentions(values["Order Notes"], "refund")
-    if "Item Notes" in values:
-        row[PARTY_FLAG] = mentions(values["Item Notes"], "party")
+    """The row minus its personal columns, with the notes' flag in place of the notes (R9.1).
+
+    Changes the record in place rather than copying it: the rows are done with by now, and
+    a copy of months of rows would double the memory an import needs.
+    """
+    row: dict[str, object] = values  # type: ignore[assignment]
+    if "Order Notes" in personal:
+        row[REFUND_FLAG] = mentions(values.get("Order Notes"), "refund")
+    if "Item Notes" in personal:
+        row[PARTY_FLAG] = mentions(values.get("Item Notes"), "party")
+    for column in personal:
+        row.pop(column, None)
     return row
