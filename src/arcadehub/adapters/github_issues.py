@@ -58,7 +58,10 @@ class GitHubIssues:
             raise GitHubIssuesError(f"{what}: {type(e).__name__}") from None
         if response.status_code >= 400:
             raise GitHubIssuesError(f"{what}: HTTP {response.status_code}")
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            raise GitHubIssuesError(f"{what}: unexpected response") from None
 
     def _pages(self, path: str, what: str, params: dict[str, str]) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
@@ -67,6 +70,8 @@ class GitHubIssues:
             batch = self._call(
                 "GET", path, what, params={**params, "per_page": "100", "page": str(page)}
             )
+            if not isinstance(batch, list) or not all(isinstance(i, dict) for i in batch):
+                raise GitHubIssuesError(f"{what}: unexpected response")
             items.extend(batch)
             if len(batch) < 100:
                 return items
@@ -76,17 +81,21 @@ class GitHubIssues:
         found = self._pages("/issues", "list issues", {"state": "open", "labels": label})
         # The issues endpoint lists pull requests too; they carry a pull_request key.
         return [
-            Issue(int(i["number"]), i.get("body") or "") for i in found if "pull_request" not in i
+            Issue(i["number"], str(i.get("body") or ""))
+            for i in found
+            if "pull_request" not in i and isinstance(i.get("number"), int)
         ]
 
     def create_issue(self, title: str, body: str, label: str) -> int:
         issue = {"title": title, "body": body, "labels": [label]}
         made = self._call("POST", "/issues", "create issue", json=issue)
+        if not isinstance(made, dict) or not isinstance(made.get("number"), int):
+            raise GitHubIssuesError("create issue: unexpected response")
         return int(made["number"])
 
     def comments(self, number: int) -> list[str]:
         found = self._pages(f"/issues/{number}/comments", "list comments", {})
-        return [c.get("body") or "" for c in found]
+        return [str(c.get("body") or "") for c in found]
 
     def add_comment(self, number: int, body: str) -> None:
         self._call("POST", f"/issues/{number}/comments", "add comment", json={"body": body})

@@ -1,12 +1,16 @@
 """The GitHub issues client against a fake transport: calls, paging and safe errors."""
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 import pytest
 
 from arcadehub.adapters.github_issues import GitHubIssues, GitHubIssuesError
+from arcadehub.db.sync_log import RunCounts
+from arcadehub.sync.report import report
+from arcadehub.sync.runner import Outcome
 
 TOKEN = "synthetic-token-not-real"
 
@@ -76,3 +80,37 @@ def test_errors_name_the_call_and_status_only(respond: Any, message: str) -> Non
         _client(respond).open_issues("sync-failure")
     assert str(info.value) == message
     assert TOKEN not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("call", "body", "message"),
+    [
+        ("open_issues", b"<html>not json</html>", "list issues: unexpected response"),
+        ("open_issues", b'{"message": "a dict, not a list"}', "list issues: unexpected response"),
+        ("create_issue", b'{"id": 5}', "create issue: unexpected response"),
+        ("comments", b"[1, 2]", "list comments: unexpected response"),
+    ],
+)
+def test_r10_3_an_unexpected_2xx_body_is_a_github_error(
+    call: str, body: bytes, message: str
+) -> None:
+    client = _client(lambda r: httpx.Response(200, content=body))
+    calls = {
+        "open_issues": lambda: client.open_issues("sync-failure"),
+        "create_issue": lambda: client.create_issue("T", "B", "sync-failure"),
+        "comments": lambda: client.comments(1),
+    }
+    with pytest.raises(GitHubIssuesError) as info:
+        calls[call]()
+    assert str(info.value) == message
+
+
+def test_r10_3_report_logs_an_unexpected_body_and_does_not_raise() -> None:
+    client = _client(lambda r: httpx.Response(200, content=b"not json"))
+    outcome = Outcome(
+        "bank_holidays", "incremental", 9, True, None, None, RunCounts(),
+        datetime(2026, 11, 30, 5, tzinfo=UTC),
+    )  # fmt: skip
+    logs: list[str] = []
+    report(outcome, client, logs.append)
+    assert logs == ["sync-failure issue not filed: list issues: unexpected response."]
