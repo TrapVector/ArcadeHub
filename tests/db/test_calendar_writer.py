@@ -55,3 +55,11 @@ def test_a_newly_published_bank_holiday_updates_the_existing_row(db: psycopg.Con
     assert row == (True, "Special bank holiday")
     count = db.execute("SELECT count(*) FROM dim_calendar").fetchone()
     assert count == (30,)
+
+
+def test_write_calendar_counts_new_and_rewritten_dates(db: psycopg.Connection) -> None:
+    as_ingest(db)
+    first = write_calendar(db, calendar_rows("hemel", date(2026, 8, 1), date(2026, 8, 10), {}))
+    assert (first.inserted, first.updated, first.deleted) == (10, 0, 0)
+    second = write_calendar(db, calendar_rows("hemel", date(2026, 8, 6), date(2026, 8, 15), {}))
+    assert (second.inserted, second.updated, second.deleted) == (5, 5, 0)
