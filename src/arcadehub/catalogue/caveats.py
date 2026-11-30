@@ -62,8 +62,9 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
     ),
     Caveat(
         "v_takings",
-        "Some in-person bookings are paid at the till as MISC, so a total across till and "
-        "bookings may count them twice. Report the two separately.",
+        "A booking can be paid partly on Beyonk and partly at the till (as MISC or a party "
+        "product, such as a deposit or balance), so its full value is split across till and "
+        "bookings. No payment counted in both has been found. Report the two separately.",
     ),
     Caveat("v_takings_items", "Only till sales have lines so far; bookings have none yet."),
 )
