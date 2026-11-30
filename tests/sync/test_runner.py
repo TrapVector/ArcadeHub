@@ -159,6 +159,18 @@ def test_r1_6_r9_2_an_unexpected_error_is_logged_without_its_message(
     assert "Jane" not in repr(logged)
 
 
+def test_r9_2_an_unexpected_error_is_logged_with_where_it_happened_not_its_message(
+    conn: psycopg.Connection, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = FakeSource(fail_with=ValueError(SECRET_LOOKING))
+    run_source(conn, FixedClock(NOW), source, "incremental")
+    err = capsys.readouterr().err
+    assert err.startswith("unexpected error ValueError at test_runner.py:")
+    assert "_write" in err
+    assert "1234" not in err
+    assert "Jane" not in err
+
+
 def test_forced_failure_fails_before_the_source_runs(
     conn: psycopg.Connection, owner: psycopg.Connection
 ) -> None:

@@ -12,6 +12,8 @@ The outcome is returned for the CLI to print and for failure reporting (R10.1). 
 failure here never raises, so one source's failure can't stop another's run.
 """
 
+import sys
+import traceback
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -48,6 +50,19 @@ class Outcome:
     raw_received_at: datetime | None = None
 
 
+def _log_where(error: BaseException) -> None:
+    """Log an unexpected error's type and where it was raised, for Cloud Logging.
+
+    Only file names, line numbers and function names: never the message or local values,
+    which can quote data (R9.2).
+    """
+    frames = traceback.extract_tb(error.__traceback__)
+    where = " <- ".join(
+        f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)
+    )
+    print(f"unexpected error {type(error).__name__} at {where or 'unknown'}", file=sys.stderr)
+
+
 def _classify(error: BaseException) -> tuple[str, str]:
     """An error type and a summary safe to store and show (R1.6).
 
@@ -58,6 +73,7 @@ def _classify(error: BaseException) -> tuple[str, str]:
         return error.error_type, error.summary
     if isinstance(error, psycopg.Error):
         return "database_error", DATABASE_SUMMARY
+    _log_where(error)
     return "unexpected", f"Unexpected error ({type(error).__name__}). Details are in Cloud Logging."
 
 
