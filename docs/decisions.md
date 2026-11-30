@@ -530,3 +530,15 @@ Format:
 - **Alternatives:** a `sleep` inside the blocks (hides the reason, still races); a retry loop in each command (harder to read in Cloud Shell).
 - **Who:** Jeff (rule, checks); Claude (doc, test, record)
 - **Revisit if:** a step fails on a delay the test doesn't cover (for example a new secret or a Workload Identity provider).
+
+## 2026-11-30 — Task 6a: refunds, VAT and MISC payments investigated
+- **Context:** M1 task 6a. Investigated through the connector's `query` tool only, never by reading an export: one sample week for refunds and VAT (Jeff's choice), then all imported dates for MISC, because that week had only a few small MISC sales. Counts and patterns were reported in the session; none are in the repo (spec §0).
+- **Decision:**
+  - O3: R5.7 holds; no import rule changes. Every Beyonk refund links to its charge; some are partial; a refund's fees are negative; whether that means fees given back is open (Jeff isn't sure), so `fees_gbp`'s definition is unchanged. SumUp refunds don't link to their sale, as the contract says.
+  - O2: till `Net` plus `VAT` equals `Total` everywhere, so `Net` is ex-VAT at the rate the till applied. Tickets at 5% are the 2026 summer leisure VAT relief, all within Jeff's annotation's dates. R3.4's bookings caveat stays: Beyonk still has no ex-VAT amount.
+  - O4: no MISC till sale matched a Beyonk charge's amount, and Beyonk's transactions export holds card charges only. Jeff: a party booked in person and paid at the till goes into Beyonk as a booking with no charge. So no double counting was found, but a booking can be split across both sources. R5.6's caveat is reworded: Jeff chose "reword now", then approved on 2026-11-30 the wording that also covers bookings paid wholly at the till (PR #17, reflection finding 4).
+  - Detection (O19): showing the till's party flag and `Booking Reference` in the views, and matching by session date, joins task 6b (Jeff).
+  - Public detail (Jeff, 2026-11-30): the business's own setup mistakes found by an investigation aren't recorded in the repo; findings are written generally. Till setup questions go to Jeff in the session.
+- **Alternatives:** keeping the "may count them twice" caveat until 6b; one sample week only for MISC (too few to see a pattern).
+- **Who:** Jeff (week, Beyonk practice, VAT setup, choices); Claude (queries, findings, wording)
+- **Revisit if:** the bookings export (6b) shows bookings paid both on Beyonk and at the till for the same amount.

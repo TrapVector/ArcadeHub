@@ -208,3 +208,22 @@ def test_r5_10_takings_items_carry_the_till_coverage_caveat() -> None:
     _, caveats = query_context({"v_takings_items"}, STATUSES, ZONES)
     assert any(c.startswith("sumup takings cover business dates up to") for c in caveats)
     assert not any(c.startswith("beyonk") for c in caveats)
+
+
+R5_6_CAVEAT = (
+    "A booking can be paid on Beyonk, at the till (as MISC or a party product, such as a "
+    "deposit or balance), or partly on each, so its full value can be in either source or "
+    "split across both. No payment counted in both has been found. "
+    "Report the two separately."
+)
+
+
+def test_r5_6_a_query_over_takings_carries_the_split_booking_caveat() -> None:
+    _, caveats = query_context({"v_takings"}, STATUSES, ZONES)
+    assert R5_6_CAVEAT in caveats
+    assert not any("count them twice" in c for c in caveats)
+
+
+def test_r5_6_the_split_booking_caveat_is_scoped_to_v_takings_only() -> None:
+    scopes = [c.scope for c in FIXED_CAVEATS if c.text == R5_6_CAVEAT]
+    assert scopes == ["v_takings"]
