@@ -117,9 +117,12 @@ def test_r5_10_catalogue_shows_the_imports_coverage(server: tuple[str, Path]) ->
     ) in caveats
 
 
-def test_r9_2_the_server_logs_nothing_from_a_file(server: tuple[str, Path]) -> None:
+def test_r9_2_the_server_logs_nothing_from_a_file(server: tuple[str, Path], tmp_path: Path) -> None:
     url, log = server
-    hub(url, "beyonk", str(BEYONK), *WEEK)
+    bad = tmp_path / "bad.csv"
+    bad.write_bytes(BEYONK.read_bytes().replace(b'"gbp","25"', b'"gbp","SECRET-25"', 1))
+    assert hub(url, "beyonk", str(bad), *WEEK).returncode == 1  # rejected
+    assert hub(url, "beyonk", str(BEYONK), *WEEK).returncode == 0  # imported
     text = log.read_text()
     for value in ("SECRET", "Test Person", "example.com", "ch_SYNTH", "Synthetic", IMPORT_TOKEN):
         assert value not in text, value

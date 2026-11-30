@@ -187,3 +187,20 @@ def test_an_unreachable_database_gets_503_saying_nothing_was_imported() -> None:
         "error": "the database can't be reached. Nothing was imported; try again."
     }
     assert "127.0.0.1" not in response.text
+
+
+def test_r9_2_an_unexpected_error_logs_only_its_type(
+    ingest_url: str, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise ValueError("SECRET-cell-value")
+
+    monkeypatch.setattr(import_endpoint, "write_import", broken)
+    response = post(ingest_url, body())
+    assert (response.status_code, response.json()) == (
+        500,
+        {"error": "the import failed. Nothing was imported."},
+    )
+    err = capfd.readouterr().err
+    assert "import failed: ValueError" in err
+    assert "SECRET" not in err + response.text
