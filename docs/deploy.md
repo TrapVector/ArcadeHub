@@ -75,7 +75,11 @@ The keep policy wins over the delete policy, so the 5 newest images always stay;
 for sa in arcadehub-service arcadehub-migrate arcadehub-deploy; do
   gcloud iam service-accounts create "$sa" --display-name="$sa"
 done
+```
 
+Wait a minute or two before the next block: Google can take that long before a new account can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create command.
+
+```bash
 # The deploy account: deploy and run Cloud Run resources (not change who may call them),
 # push images to this one repository, and act as the two runtime accounts.
 gcloud projects add-iam-policy-binding "$PROJECT_ID" \
@@ -225,6 +229,11 @@ unset GH_TOKEN
 ```bash
 SYNC_SA="arcadehub-sync@$PROJECT_ID.iam.gserviceaccount.com"
 gcloud iam service-accounts create arcadehub-sync --display-name=arcadehub-sync
+```
+
+Wait a minute or two before the next block: Google can take that long before a new account can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create command.
+
+```bash
 for s in db-urls github-issues-token; do
   gcloud secrets add-iam-policy-binding "$s" --role=roles/secretmanager.secretAccessor \
     --member="serviceAccount:$SYNC_SA"
@@ -259,8 +268,20 @@ Cloud Scheduler runs the job at 05:00 London time (spec §5.3), as an account th
 gcloud services enable cloudscheduler.googleapis.com
 SCHEDULER_SA="arcadehub-scheduler@$PROJECT_ID.iam.gserviceaccount.com"
 gcloud iam service-accounts create arcadehub-scheduler --display-name=arcadehub-scheduler
+```
+
+Wait a minute or two before the next block: Google can take that long before a new account or API can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create command. (On 2026-11-30 the binding below failed with "does not exist" when run straight after the create.)
+
+Let the account run the job:
+
+```bash
 gcloud run jobs add-iam-policy-binding arcadehub-sync --region="$REGION" \
   --member="serviceAccount:$SCHEDULER_SA" --role=roles/run.invoker
+```
+
+Then the schedule, once the binding above has succeeded:
+
+```bash
 gcloud scheduler jobs create http arcadehub-sync-daily --location="$REGION" \
   --schedule="0 5 * * *" --time-zone="Europe/London" \
   --uri="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/arcadehub-sync:run" \
@@ -277,6 +298,11 @@ An email to you whenever an `arcadehub-sync` execution fails (spec R10.3), even 
 
 ```bash
 gcloud services enable monitoring.googleapis.com
+```
+
+Wait a minute or two before the next block: Google can take that long before a new API can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create command.
+
+```bash
 read -r -p "Email for ArcadeHub alerts: " ALERT_EMAIL
 gcloud beta monitoring channels create --display-name="ArcadeHub alerts" \
   --type=email --channel-labels=email_address="$ALERT_EMAIL"
@@ -302,7 +328,7 @@ EOF
 gcloud monitoring policies create --policy-from-file=/tmp/sync-alert.json
 ```
 
-Google's docs don't list the values of the metric's `result` label, so step 15 proves `failed` is right. If no email comes, open Metrics Explorer → *Cloud Run Job* → *Completed execution count*, group by `result`, and fix the filter's value.
+Google's docs don't list the values of the metric's `result` label. `failed` was confirmed on 2026-11-30: step 15's forced failure sent the email. If an email ever stops coming, open Metrics Explorer → *Cloud Run Job* → *Completed execution count*, group by `result`, and check the filter's value.
 
 *Check:* `gcloud monitoring policies list --format='value(displayName,enabled)'` shows `ArcadeHub sync failed` and `True`.
 
