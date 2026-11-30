@@ -19,6 +19,7 @@ from typing import Protocol
 
 class Secret(StrEnum):
     MCP_TOKEN = "ARCADEHUB_MCP_TOKEN"
+    IMPORT_TOKEN = "ARCADEHUB_IMPORT_TOKEN"
     DB_URLS = "ARCADEHUB_DB_URLS"
 
 
