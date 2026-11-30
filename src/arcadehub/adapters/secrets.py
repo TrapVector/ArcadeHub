@@ -20,6 +20,7 @@ from typing import Protocol
 class Secret(StrEnum):
     MCP_TOKEN = "ARCADEHUB_MCP_TOKEN"
     DB_URLS = "ARCADEHUB_DB_URLS"
+    GITHUB_TOKEN = "ARCADEHUB_GITHUB_TOKEN"  # github-issues-token: sync-failure issues
 
 
 class DbLogin(StrEnum):
