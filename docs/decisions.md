@@ -375,6 +375,47 @@ Format:
 - **Who:** Jeff
 - **Revisit if:** the catalogue wording audit changes definitions (a minor version, v1.1).
 
+## 2026-11-29 — Task 5: Jeff's answers on deploy, names, secrets and connector auth
+- **Context:** Task 5's Ask first (service and job names; the "before task 5" items), plus choices touching Google Cloud, accounts, secrets, CI and the spec. Jeff said yes to every recommendation in the session.
+- **Decision:**
+  - **Before task 5:** Jeff confirmed billing, the £10 budget alert and the Neon project (`docs/deploy.md`'s check steps verify each).
+  - **Connector auth (spec R7.1 changed):** the add-custom-connector dialog on Jeff's account offers only a name and a URL. Claude's docs (read 2026-11-29) say request-header auth is a beta for a limited set of organizations. So the token also travels as the last part of the URL path, `/mcp/<token>`; the bearer header still works, so dropping the URL form later is a small change. The token is 32 random bytes, URL-safe base64, in `mcp-token`. The 401 body becomes `error: unauthorized: missing or wrong token`. Cloud Run's request logs, which record full URLs, are dropped by a Cloud Logging exclusion (`docs/deploy.md`), so the token never reaches the logs (R9.2). Jeff will ask Anthropic for header access later, without waiting on it. Sign-in with Google (OAuth) is held in reserve as its own task.
+  - **Names:** Cloud Run service `arcadehub`; Cloud Run Jobs `arcadehub-migrate` (now) and `arcadehub-sync` (task 7); Artifact Registry Docker repository `arcadehub` in `europe-west2`, with a cleanup policy keeping the 5 newest images (free up to 0.5 GiB).
+  - **Two jobs, not one:** migrations need the Neon owner login, which can do anything; a job of their own, with its own service account, means the sync job never holds it. `CLAUDE.md`'s stack list is updated.
+  - **Secrets:** a seventh secret, `db-owner-url` (Neon owner, direct connection, `sslmode=verify-full`), readable only by the migrate job's service account, about $0.06 a month beyond the free 6 versions. `db-urls` is one JSON object with keys `reader`, `context` and `ingest` (pooled connections, `sslmode=verify-full`), read from one variable, `ARCADEHUB_DB_URLS`, everywhere; the server takes `reader` from it. `hub migrate` keeps `ARCADEHUB_DATABASE_URL` and its wording; the migrate job fills it from `db-owner-url`.
+  - **Service accounts:** `arcadehub-service` (reads `mcp-token` and `db-urls`), `arcadehub-migrate` (reads `db-owner-url`), `arcadehub-deploy` (GitHub Actions: pushes images, deploys the service and job, runs the job; Cloud Run Developer, so it can't change who may call the service).
+  - **Public access:** Jeff turns off the service's Invoker IAM check once from Cloud Shell (`--no-invoker-iam-check`, Google's recommended way, which needs Cloud Run Admin). The workflow never changes it, and a test checks that.
+  - **Neon logins:** created with SQL from Cloud Shell, never in Neon's Roles page (which grants `neon_superuser`): `arcadehub_mcp` in `arcadehub_reader` (with `statement_timeout` 15s), `arcadehub_context_login` in `arcadehub_context`, `arcadehub_ingest_login` in `arcadehub_ingest`. The script creates the group roles first if missing; migration 0001 already skips existing ones. Passwords are generated in Cloud Shell and go straight into Secret Manager.
+  - **GitHub:** the project ID, the Workload Identity provider and the deploy account's email are repository secrets, not variables, because they lead to the project number, which is part of the service's URL (spec §0). The deploy workflow runs on `workflow_run` when `check` succeeds on a push to `main`, so `check.yml` doesn't change. Google trusts only tokens from this repository's `deploy.yml` on `refs/heads/main`. It discards gcloud's output, which prints the service URL.
+  - **Service settings:** no minimum instances (scale to zero), at most 2 instances, 1 CPU, 512 MiB, CPU only during requests.
+  - **Dependency:** PyYAML as a dev dependency, for the tests that guard the workflow (already in `uv.lock` through FastMCP).
+- **Alternatives:** one Cloud Run Job for migrations and sync; the owner login inside `db-urls`; separate URL variables per role; GitHub variables; `--allow-unauthenticated` with a deploy account holding Cloud Run Admin; text-only workflow tests; OAuth now.
+- **Who:** Jeff (all answers); Claude (drafts and recommendations)
+- **Revisit if:** Anthropic enables request headers on Jeff's account (then drop the URL form, R7.1 back to header only); Cloud Run's free tier or Neon's Free plan changes.
+
+## 2026-11-29 — Task 5: connector request headers found; auth back to the bearer header
+- **Context:** Mid-task, Jeff found the custom connector's request headers in a further dialog after the first one (name and URL). That removes the reason for the URL-path token in the entry above.
+- **Decision:** Back to the original design: the bearer header only. Spec R7.1 is restored word for word, the 401 body stays `error: unauthorized: missing or wrong bearer token`, `docs/mcp-api.md` stays v1, and no Cloud Logging exclusion is needed. The path-token commit stays in history, undone by a later commit. The uvicorn access log stays off, with its test, so a token pasted into a URL by mistake is never logged (R9.2).
+- **Alternatives:** keeping both ways in.
+- **Who:** Jeff
+- **Revisit if:** the request-header option disappears from Jeff's account.
+
+## 2026-11-29 — Task 5: implementation choices
+- **Context:** Details task 5 leaves open (decide and log).
+- **Decision:**
+  - The server runs FastMCP's stateless HTTP mode: Cloud Run can route one client's requests to different instances, and FastMCP's deployment docs say sessions then fail. The uvicorn access log is off, so a token pasted into a URL is never logged; an end-to-end test captures the server's output.
+  - FastMCP's Host/Origin guard is left at its default (`auto`, which checks only localhost-bound servers). DNS rebinding is a threat to servers on a person's own machine; this one is public and checks a bearer token. Allowing the run.app host explicitly would put the secret URL in config.
+  - Cloud Run's default TCP startup check is used; there's no health route.
+  - Secrets are mounted as `:latest`. Google recommends pinning a version for environment variables; `latest` keeps rotation to one `versions add` plus a restart (`docs/deploy.md`), as agreed in task 3.
+  - The image installs uv with pip at CI's pinned version rather than copying it from `ghcr.io`: the cloud environment can't fetch that registry's blobs, so the build couldn't be tested there.
+  - The image is checked in `make check` by reading the Dockerfile (`tests/deploy/test_container.py`), not by building it: CI has no reason to build twice. The session built and ran it by hand (commit message of the container step).
+  - `sslmode=verify-full` with `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, not `sslrootcert=system`: psycopg's bundled OpenSSL looks for system certificates in its own build paths, and Debian's bundle file is in both Cloud Shell and the image.
+  - The deploy workflow checks out the exact commit `check` passed (`workflow_run.head_sha`), runs one deploy at a time, and the migrate job has no retries (a failed migration needs a person).
+  - The workflow tests read YAML with PyYAML; mypy ignores its missing type hints rather than adding a stubs package.
+  - `scripts/neon_logins.py` is standard library plus `psql`, for Cloud Shell, and is type-checked like the package. Its database tests run against the test Postgres and fail (not skip) without `psql`.
+- **Alternatives:** stateful sessions with a cap of one instance; a `/health` route; pinned secret versions; a `docker build` job in CI; `sslmode=require` without certificate checks.
+- **Who:** Claude (M1 task 5)
+- **Revisit if:** the first real deploy shows a gap (for example `verify-full` failing against Neon); task 6's `/import` or task 9's webhooks need routes outside the bearer check.
 ## 2026-11-29 — Task 4: Jeff's answers on the context write tools
 - **Context:** Task 4's Ask first (both tool descriptions), plus the other wording Claude reads (parameters, results, errors) and how R8.3's "latest wins" applies to annotations. Jeff agreed every draft as worded in the session.
 - **Decision:**

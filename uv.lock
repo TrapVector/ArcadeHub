@@ -52,6 +52,7 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 
@@ -68,6 +69,7 @@ requires-dist = [
 dev = [
     { name = "mypy" },
     { name = "pytest" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "ruff" },
 ]
 

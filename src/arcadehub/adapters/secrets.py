@@ -3,8 +3,14 @@
 Everywhere, secrets arrive as environment variables. In production, Cloud Run fills
 them from Secret Manager when an instance starts (docs/decisions.md, task 3), so there is
 one code path. `FakeSecrets` is for tests.
+
+The database URLs come as one JSON object in ARCADEHUB_DB_URLS, `{"reader": …,
+"context": …, "ingest": …}`, because Secret Manager holds them as one secret, `db-urls`
+(docs/decisions.md, 2026-11-29, task 5). Each process takes only the key it needs.
+Errors name the variable and key, never a value.
 """
 
+import json
 import os
 from collections.abc import Mapping
 from enum import StrEnum
@@ -13,8 +19,15 @@ from typing import Protocol
 
 class Secret(StrEnum):
     MCP_TOKEN = "ARCADEHUB_MCP_TOKEN"
-    READER_DATABASE_URL = "ARCADEHUB_READER_DATABASE_URL"
-    CONTEXT_DATABASE_URL = "ARCADEHUB_CONTEXT_DATABASE_URL"
+    DB_URLS = "ARCADEHUB_DB_URLS"
+
+
+class DbLogin(StrEnum):
+    """The keys of ARCADEHUB_DB_URLS: one Neon login per group role (docs/schema.md)."""
+
+    READER = "reader"
+    CONTEXT = "context"
+    INGEST = "ingest"
 
 
 class MissingSecretError(Exception):
@@ -23,6 +36,10 @@ class MissingSecretError(Exception):
     def __init__(self, secret: Secret) -> None:
         super().__init__(f"{secret.value} isn't set.")
         self.secret = secret
+
+
+class BadSecretError(Exception):
+    """A secret is set but unusable. The message names the variable, never a value."""
 
 
 class Secrets(Protocol):
@@ -51,3 +68,23 @@ class FakeSecrets:
         if not value:
             raise MissingSecretError(secret)
         return value
+
+
+def database_url(secrets: Secrets, login: DbLogin) -> str:
+    """One login's connection string from ARCADEHUB_DB_URLS."""
+    raw = secrets.get(Secret.DB_URLS)
+    name = Secret.DB_URLS.value
+    try:
+        urls = json.loads(raw)
+    except json.JSONDecodeError:
+        # The decoder's message quotes the text near the error, so it isn't passed on.
+        raise BadSecretError(f"{name} isn't a JSON object.") from None
+    if not isinstance(urls, dict):
+        raise BadSecretError(f"{name} isn't a JSON object.")
+    unknown = sorted(set(urls) - {k.value for k in DbLogin})
+    if unknown:
+        raise BadSecretError(f"{name} has unknown keys: {', '.join(unknown)}.")
+    url = urls.get(login.value)
+    if not isinstance(url, str) or not url:
+        raise BadSecretError(f"{name} has no {login.value} URL.")
+    return url

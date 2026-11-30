@@ -17,6 +17,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -52,19 +53,24 @@ def _free_port() -> int:
 
 
 @contextmanager
-def _server(reader_database_url: str, context_database_url: str) -> Iterator[str]:
+def _server(
+    reader_database_url: str, context_database_url: str, log: Path | None = None
+) -> Iterator[str]:
+    """The server's URL. Its stdout and stderr go to log, if given, to check what it logs."""
     port = _free_port()
+    log_file = None if log is None else log.open("wb")
     env = {
         **os.environ,
         "ARCADEHUB_MCP_TOKEN": TOKEN,
-        "ARCADEHUB_READER_DATABASE_URL": reader_database_url,
-        "ARCADEHUB_CONTEXT_DATABASE_URL": context_database_url,
+        "ARCADEHUB_DB_URLS": json.dumps(
+            {"reader": reader_database_url, "context": context_database_url}
+        ),
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "arcadehub.server", "--port", str(port)],
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL if log_file is None else log_file,
+        stderr=subprocess.PIPE if log is None else subprocess.STDOUT,
     )
     url = f"http://127.0.0.1:{port}/mcp"
     try:
@@ -84,6 +90,8 @@ def _server(reader_database_url: str, context_database_url: str) -> Iterator[str
         proc.wait(timeout=10)
         if proc.stderr:
             proc.stderr.close()
+        if log_file is not None:
+            log_file.close()
 
 
 @pytest.fixture(scope="module")
@@ -153,6 +161,27 @@ def test_rule1_tool_call_with_a_wrong_token_gets_401(server_url: str) -> None:
 def test_rule1_client_with_a_wrong_token_cant_connect(server_url: str) -> None:
     with pytest.raises(Exception, match="error response"):
         asyncio.run(_call(server_url, "wrong-token", "catalogue"))
+
+
+def test_r9_2_the_server_never_logs_a_token(
+    reader_url: str, context_url: str, tmp_path: Path
+) -> None:
+    # Spec R9.2: neither the right token nor a wrong one reaches the server's output.
+    log = tmp_path / "server.log"
+    wrong = "wrong-token-" + secrets.token_hex(8)
+    with _server(reader_url, context_url, log) as url:
+        asyncio.run(_call(url, TOKEN, "catalogue"))
+        httpx.post(
+            url,
+            json=INITIALIZE,
+            headers={**MCP_HEADERS, "Authorization": f"Bearer {wrong}"},
+            timeout=10,
+        )
+        httpx.post(f"{url}/{wrong}", json=INITIALIZE, headers=MCP_HEADERS, timeout=10)
+    text = log.read_text()
+    assert "Starting MCP server" in text  # the log was captured
+    assert TOKEN not in text
+    assert wrong not in text
 
 
 def test_rule1_right_token_is_served_and_reports_the_contract_version(server_url: str) -> None:
@@ -331,7 +360,7 @@ def test_rule12_annotations_and_school_periods_cannot_be_changed_through_query(
 
 def test_server_refuses_to_start_without_the_context_database_url() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("ARCADEHUB_")}
-    env |= {"ARCADEHUB_MCP_TOKEN": TOKEN, "ARCADEHUB_READER_DATABASE_URL": "host=x"}
+    env |= {"ARCADEHUB_MCP_TOKEN": TOKEN, "ARCADEHUB_DB_URLS": '{"reader": "host=x"}'}
     proc = subprocess.run(
         [sys.executable, "-m", "arcadehub.server", "--port", str(_free_port())],
         env=env,
@@ -342,7 +371,7 @@ def test_server_refuses_to_start_without_the_context_database_url() -> None:
     )
     assert (proc.returncode, proc.stderr) == (
         1,
-        "error: ARCADEHUB_CONTEXT_DATABASE_URL isn't set.\n",
+        "error: ARCADEHUB_DB_URLS has no context URL.\n",
     )
 
 

@@ -1,0 +1,87 @@
+name: deploy
+
+# Deploys main to Google Cloud after `check` passes on it (docs/deploy.md).
+# Public logs (spec §0): no secret, URL or data may appear here. The project ID,
+# identity provider and deploy account are repository secrets, which Actions masks.
+# Every gcloud command's output is discarded, stderr included: gcloud writes its status
+# messages there, among them the service URL and console links naming the project
+# number, which masking doesn't catch. A failing step says only that it failed; the
+# reason is in Cloud Shell (docs/deploy.md, step 8).
+# Nothing here reads or writes data: migrations run inside Google Cloud, as a
+# Cloud Run Job execution, and their output goes to Cloud Logging.
+# tests/deploy/test_deploy_workflow.py guards these rules.
+
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation: no keys
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west2
+  REPOSITORY: arcadehub
+  SERVICE: arcadehub
+  MIGRATE_JOB: arcadehub-migrate
+
+jobs:
+  deploy:
+    # Only a successful check of a push to main; never a pull request's run.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # the commit check passed
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Build and push the image
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/arcadehub:$COMMIT"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet --no-user-output-enabled >/dev/null 2>&1
+          docker build --tag "$image" .
+          docker push --quiet "$image" >/dev/null 2>&1
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Migrate the database
+        # The job runs hub migrate as the Neon owner; only its account can read
+        # db-owner-url. A failed migration stops the deploy here.
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          gcloud run jobs deploy "$MIGRATE_JOB" --image "$IMAGE" --region "$REGION" \
+            --service-account "arcadehub-migrate@$PROJECT.iam.gserviceaccount.com" \
+            --set-secrets "ARCADEHUB_DATABASE_URL=db-owner-url:latest" \
+            --command hub --args migrate \
+            --tasks 1 --max-retries 0 --task-timeout 10m --cpu 1 --memory 512Mi \
+            --quiet --no-user-output-enabled >/dev/null 2>&1
+          gcloud run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait \
+            --quiet --no-user-output-enabled >/dev/null 2>&1
+      - name: Deploy the service
+        # Who may call the service isn't set here: Jeff turned off the invoker IAM
+        # check once (docs/deploy.md), and this account can't change it.
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
+            --service-account "arcadehub-service@$PROJECT.iam.gserviceaccount.com" \
+            --set-secrets "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_DB_URLS=db-urls:latest" \
+            --min-instances 0 --max-instances 2 --cpu 1 --memory 512Mi --cpu-throttling \
+            --quiet --no-user-output-enabled >/dev/null 2>&1
