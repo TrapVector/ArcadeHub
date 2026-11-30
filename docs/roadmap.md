@@ -32,7 +32,7 @@ Milestones from M1 onwards. M0 (project setup) is done. Each milestone has a goa
 
 **Goal:** takings arrive on their own, and every ad channel that's running is in the same answers.
 
-**In, in this order:** Good Till / SumUp POS Pro API and `sale.complete` webhooks; Beyonk webhooks (order fulfilled, booking checked in); ChatGPT Ads (Advertiser API); Google Ads, as soon as API access is approved. Settle the MISC till transaction vs Beyonk booking question (spec O4) with live data.
+**In, in this order:** Good Till / SumUp POS Pro API and `sale.complete` webhooks; Beyonk webhooks (order fulfilled, booking checked in); ChatGPT Ads (Advertiser API); Google Ads, as soon as API access is approved. Confirm the matching of till party payments to Beyonk bookings (spec O19, built in M1 task 6b) with live data.
 
 **Out:** Reddit → M3.
 
