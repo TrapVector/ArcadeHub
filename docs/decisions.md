@@ -455,3 +455,20 @@ Format:
 - **Alternatives:** Cloud Run Admin for the deploy account; an `allUsers` invoker binding.
 - **Who:** Claude (from the deploy run)
 - **Revisit if:** a later deploy fails at "Deploy the service".
+
+## 2026-11-30 — Task 6: answers to Ask first, and spec changes
+- **Context:** M1 task 6's Ask first list, answered by Jeff in the session, from the real exports' column headers (names only; no rows enter the repo).
+- **Decision:**
+  - Beyonk: one CSV, its transactions export (`type` is `charge` or `refund`). SumUp: its xlsx's Sales and Sales Items sheets, each saved as CSV by Jeff (4 preamble rows, then the header row). No xlsx reader is added: this isn't the long-term route (M2 brings the APIs). Formats in `docs/beyonk-export-format.md` and `docs/sumup-export-format.md`.
+  - Refunds (O3): their own rows with negative amounts in both. Beyonk links a refund to its charge by `source_transaction_id`, which gives the original sale's date (R5.7). SumUp `Order Status` is `COMPLETED` or `VOIDED`; voided sales aren't imported. `Sale Type` is only `INSTORE`.
+  - VAT (O2): SumUp's `Net` is ex-VAT, `Total` is gross. Beyonk's `net_revenue` is `amount` minus Beyonk's and the card processor's fees, still inc-VAT. So bookings store gross (`amount`) and fees (`gross_fees`), and no ex-VAT amount (R3.4); `catalogue` says to compare till and bookings on gross.
+  - Line items: till lines go in a new `fact_takings_item` and `v_takings_items` (schema v1.1). Beyonk's line items, session dates and cancellations need its bookings export: new task 6b (O18). Until then `catalogue` says bookings have no session dates.
+  - Personal data dropped at import (R9.1): customer names and emails, staff names (`Staff`, `Table Opened By`, `Table Billed By`), and the free-text `Order Notes` and `Item Notes`. In their place, two yes/no flags: the sale's notes mention a refund; a line's notes mention a party (O4: in-person parties paid at the till as MISC carry "Party" in `Item Notes`, unreliably). Task 6a can use them.
+  - Time zones: SumUp's `Sale Date` and `Sale Time` are UK local time; Beyonk's `created_utc` is used.
+  - The 04:00 business-day cut-off (R2.5, O1) is dropped: late events are rare, and calendar days match the platforms' own reports. `sold_at` keeps the time.
+  - Date range (R5.8): every import names the dates it was exported for (`--from`, `--to`), and the file replaces exactly 00:00 on the first to midnight after the last, UK time. A row outside fails the import; `--trim` drops such rows and says how many (Jeff will use it on exports that run to today).
+  - `import-token` doesn't exist yet: this task adds its step to `docs/deploy.md` and gives it to the service in `deploy.yml`. Claude sessions may run imports, through the environment's credential store.
+  - Output wording: the direction proposed in the session is fine; the exact text is approved in the PR.
+- **Alternatives:** reading the xlsx (`openpyxl`, or a stdlib reader); ex-VAT for Beyonk at one assumed rate; keeping the 04:00 cut-off; guessing partial days from the data.
+- **Who:** Jeff (answers); Claude (recommendations, wording)
+- **Revisit if:** the APIs replace the exports (M2); Beyonk's bookings export (6b) shows a different link to transactions.

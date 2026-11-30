@@ -51,7 +51,7 @@ Non-goals:
 
 - **Unit:** one arcade site. Today there's one, Continue Arcades Hemel. Every stored row carries a `unit_id`, so a second site would be a filter, not a migration.
 - **Source:** one platform feed, such as `meta_page`, `instagram`, `meta_ads`, `beyonk`, `goodtill`, or `calendar`. Each source is one module behind one interface.
-- **Business date:** the date in Europe/London that a fact belongs to. For marketing and organic data it's the platform's calendar day. For till sales and bookings the business day runs 04:00 to 04:00 (R2.5).
+- **Business date:** the date in Europe/London that a fact belongs to. For marketing and organic data it's the platform's calendar day. Till sales and bookings use the calendar day they were paid on (R2.5).
 - **Sync run:** one execution of one source's ingest, recorded in `sync_log`.
 - **Trailing window:** the recent days each incremental run re-pulls, to pick up restated or late data. Default 28 days, set per source.
 - **Raw payload:** an API response or import file exactly as received, minus personal data (R9.1), kept for re-derivation.
@@ -77,14 +77,14 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R2.2** The platform account's own time zone is recorded per account. If it isn't Europe/London, `catalogue` reports the mismatch as a caveat.
 - **R2.3** Days when the clocks change have 23 or 25 hours. Sales in the repeated or skipped hour land on the correct business date.
 - **R2.4** All "now" and "today" values come from an injectable clock, so tests can fix the date.
-- **R2.5** A till sale or booking sale made between 00:00 and 03:59 Europe/London belongs to the previous business date. The cut-off applies to `sold_at` only; a booking's `session_at` keeps its own date and time. Marketing and organic data aren't shifted, because platforms only report whole calendar days.
+- **R2.5** A till sale or booking sale belongs to the Europe/London calendar date of `sold_at`, with no late-night cut-off, so a day's takings match the platform's own report for that day. A booking's `session_at` keeps its own date and time. `sold_at` keeps the exact time, so takings after midnight at a late event can still be counted with the night before by asking for it. (Changed 2026-11-30: the 04:00 cut-off agreed in O1 was dropped.)
 
 ### 4.3 Money
 
 - **R3.1** Money is stored in GBP, as exact decimals, never floats.
 - **R3.2** Every money column states its VAT treatment (net or gross) in its name or definition. Ad spend and net takings are never added to or compared with gross figures without the tool saying so.
 - **R3.3** If a source reports a currency other than GBP, the run fails for that account with a clear error. Conversion is out of scope.
-- **R3.4** Until confirmed against the exports (O2), "net revenue" in the Beyonk and SumUp exports is treated as ex-VAT, and the `catalogue` caveat says this is unconfirmed.
+- **R3.4** SumUp's `Net` is ex-VAT and its `Total` is inc-VAT, so till takings have both. Beyonk's export gives what the customer paid (inc-VAT) and Beyonk's fees, but no ex-VAT amount: its `net_revenue` is after fees, not ex-VAT. So bookings have a gross amount and fees, and no net amount, and `catalogue` says to compare till and bookings on gross (O2, confirmed 2026-11-30).
 
 ### 4.4 Metrics
 
@@ -98,16 +98,16 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 
 ### 4.5 Takings and bookings
 
-Known from the brief, as a starting point for the contract docs: in the Beyonk export, column B is the sale timestamp (often for a future-dated session) and column O is net revenue; in the SumUp export, column B is the date and column O is net revenue.
+The export formats are contracts: `docs/beyonk-export-format.md` (Beyonk's transactions export) and `docs/sumup-export-format.md` (the Sales and Sales Items sheets of SumUp's sales export, saved as CSV).
 
 - **R5.1** In M1, takings and bookings arrive by CSV import of the existing Beyonk and SumUp exports, through a command-line import. The file formats are contracts, written from real exports in the M1 import task (O5).
 - **R5.2** Importing the same file twice, or two files with overlapping dates, never creates duplicate sales or bookings. Each row is identified by the source's own transaction or order ID.
-- **R5.3** A booking has two dates: `sold_at` (when it was bought) and `session_at` (when the visit is). Questions "by sale date" and "by session date" give distinct answers. A tool that groups bookings by date requires one of the two to be chosen.
+- **R5.3** A booking has two dates: `sold_at` (when it was bought) and `session_at` (when the visit is). Questions "by sale date" and "by session date" give distinct answers. A tool that groups bookings by date requires one of the two to be chosen. Beyonk's transactions export carries only the sale; session dates arrive with its bookings export (O18, task 6b). Until then `session_at` is empty and `catalogue` says so.
 - **R5.4** An import that contains invalid rows imports nothing, and lists the row numbers and reasons. It never reports a real value; it gives the row number and the column.
 - **R5.5** (M2) A webhook replay or duplicate delivery never creates a duplicate sale or booking.
 - **R5.6** Takings are always reported split by source (till, bookings). Any total across sources carries a caveat: in-person Beyonk bookings are sometimes paid through the till as a MISC transaction, so they may appear in both, until the investigation in O4 settles how to detect them.
-- **R5.7** Refunds and cancellations are imported from the exports (O3). Totals are net of them. A refund reduces takings on the refund's own business date, not the original sale's; the original sale date is kept, so the other view is possible.
-- **R5.8** An export file is authoritative for the whole business days it covers. Re-importing replaces those days: rows missing from the newer file (for example voided sales) are removed, and the import reports how many. A file whose first or last day looks partial is rejected unless the import is told to trim it.
+- **R5.7** Refunds are imported from the exports as their own rows with negative amounts (O3). Totals are net of them. A refund reduces takings on the refund's own business date, not the original sale's. Where the export links a refund to its sale (Beyonk does), the original sale's date is kept too, so the other view is possible. Voided till sales aren't takings and aren't imported. Cancelled bookings arrive with the bookings export (O18).
+- **R5.8** An export is authoritative for the dates it was exported for, which the import is told (`--from`, `--to`): from 00:00 on the first date to midnight at the end of the last, UK time. Re-importing replaces those dates: rows missing from the newer file (for example voided sales) are removed, and the import reports how many. A row outside those dates fails the import, unless the import is told to trim (`--trim`), which drops such rows and says how many.
 - **R5.9** An import can run on Jeff's machine or in a Claude session, through the same `hub import` command. In a session, the file is passed to the command as it is: the session doesn't open, read, print or summarize its contents, and never commits it. Export files are git-ignored everywhere outside `tests/fixtures/`, where only synthetic files live.
 - **R5.10** Imports are run when Jeff needs them, not on a schedule. `catalogue` shows each import source's last import date and the latest business date it covers, and answers that reach past that date say the takings aren't in yet.
 
@@ -172,7 +172,7 @@ One command, `hub`, run with `uv run hub …` locally or as the entry point of C
 
 | Command | Purpose |
 | :- | :- |
-| `hub import <beyonk\|sumup> <file.csv>` | Import an export (R5.1–R5.10) by sending it to the service's `/import` endpoint with the import token. Prints rows imported, replaced and removed, and the date range; never prints figures. |
+| `hub import beyonk <file.csv> --from <date> --to <date> [--trim]`<br>`hub import sumup --sales <file.csv> --items <file.csv> --from <date> --to <date> [--trim]` | Import an export (R5.1–R5.10) by sending it to the service's `/import` endpoint with the import token. Prints rows imported, replaced and removed, and the date range; never prints figures. |
 | `hub sync <source>` | Incremental run for one source (R1.2). |
 | `hub backfill <source> <from> <to>` | Backfill, chunked (R1.4). |
 | `hub rebuild <source> <from> <to>` | Re-derive facts from stored raw payloads (R1.5). |
@@ -205,7 +205,8 @@ Stored in Postgres (Neon), in one database:
 | `dim_content` | One row per post, reel or story: type, published_at, permalink, caption. |
 | `fact_content` | Latest metrics per item, with `captured_at`. |
 | `fact_content_snapshot` | Daily metric snapshots per item for its first 28 days (R4.5), and story captures with their method, webhook or poll (R4.6). |
-| `fact_takings` | One row per till sale or booking: `sold_at`, `session_at` (bookings), net and gross amounts, source transaction ID. |
+| `fact_takings` | One row per till sale or booking: `sold_at`, `session_at` (bookings), net and gross amounts, fees (bookings), source transaction ID. |
+| `fact_takings_item` | One row per line of a till sale (later, a booking): product, category, quantity, VAT rate, net, VAT and gross amounts. |
 | `dim_calendar` | R6.1. |
 | `annotations`, `school_periods` | Append-only context (§4.8). |
 | `sync_log` | R1.6. |
@@ -254,9 +255,9 @@ Stored in Postgres (Neon), in one database:
 
 Numbered for good (O1, O2, …); numbers are never reused. Resolved questions are struck through with the date and where the answer went. Unresolved ones say which milestone they block.
 
-- ~~**O1. Business day.**~~ Resolved 2026-11-29: the arcade sometimes trades after midnight at late events. Takings use a 04:00 cut-off (R2.5).
-- ~~**O2. VAT and the "net" columns.**~~ Resolved 2026-11-29 for M1: net revenue is taken as ex-VAT (R3.4). Confirming it against the exports is part of the M1 import task.
-- **O3. Refunds and cancellations.** Jeff (2026-11-29): they appear in the export data. Still open: exactly how they appear (negative rows, status column), found from real exports in the M1 import task. Blocks: the M1 import task (on its Ask first list).
+- ~~**O1. Business day.**~~ Resolved 2026-11-29: the arcade sometimes trades after midnight at late events. Takings use a 04:00 cut-off (R2.5). Changed 2026-11-30 (M1 task 6): late events are rare, so the cut-off was dropped and takings use the calendar day (R2.5).
+- ~~**O2. VAT and the "net" columns.**~~ Resolved 2026-11-29 for M1: net revenue is taken as ex-VAT (R3.4). Confirming it against the exports is part of the M1 import task. Confirmed 2026-11-30 from the export headers (M1 task 6): SumUp's `Net` is ex-VAT; Beyonk's `net_revenue` is after fees and inc-VAT, so bookings have no ex-VAT amount (R3.4).
+- ~~**O3. Refunds and cancellations.**~~ Resolved 2026-11-30 (M1 task 6): refunds are their own rows with negative amounts in both exports. Beyonk marks them `type` `refund` and links them to the charge by `source_transaction_id`; SumUp notes them in `Order Notes`. SumUp's voided sales have `Order Status` `VOIDED`. Cancelled bookings aren't in Beyonk's transactions export (O18). R5.7.
 - ~~**O4. Double counting.**~~ Resolved 2026-11-29 for M1: in-person Beyonk bookings are sometimes paid through the till as a custom MISC transaction. Staff are meant to write "Party" in a free-text field, but don't always, so it can't be relied on. Interim rule R5.6. How the booking appears in Beyonk is unknown: the M1 import task investigates on a sample period and proposes a detection rule (new question if needed).
 - ~~**O5. Row identity.**~~ Resolved 2026-11-29: Jeff believes each export has a unique ID column. The exact columns are recorded from real exports in the M1 import task, as a CSV contract doc (DRAFT until Jeff approves). Real rows never go in the repo.
 - ~~**O6. Daily sync time.**~~ Resolved 2026-11-29: 05:00 Europe/London (§5.3).
@@ -271,3 +272,4 @@ Numbered for good (O1, O2, …); numbers are never reused. Resolved questions ar
 - ~~**O15. Where imports run.**~~ Resolved 2026-11-29: both on Jeff's machine and in a Claude session, through the same command; a session passes the file without reading it (R5.9). How the command reaches the database from each place is settled in stage 5.
 - ~~**O16. Import cadence.**~~ Resolved 2026-11-29: when Jeff needs it; `catalogue` shows coverage instead of a staleness warning (R5.10).
 - ~~**O17. Annotation confirmation.**~~ Resolved 2026-11-29: add, then say what was logged (R8.5).
+- **O18. Beyonk bookings export.** Session dates (R5.3), cancelled bookings and Beyonk's line items aren't in its transactions export. They need Beyonk's bookings export, matched by booking reference and arranged by sale date (Jeff, 2026-11-30). Blocks: task 6b.
