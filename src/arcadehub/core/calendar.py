@@ -3,9 +3,9 @@
 Pure: every function takes its dates and times as arguments.
 
 - A business date is a date in Europe/London (R2.1).
-- Till sales and bookings use a 04:00 cut-off: a sale between 00:00 and 03:59 London
-  time belongs to the previous business date (R2.5). A booking's session keeps its own
-  London date.
+- Till sales and bookings belong to the London calendar date they were paid on, with no
+  late-night cut-off (R2.5, changed 2026-11-30). A booking's session keeps its own London
+  date.
 - Clock changes are handled by converting through the IANA zone, so the repeated or
   skipped hour lands on the right date (R2.3).
 """
@@ -18,7 +18,6 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 LONDON = ZoneInfo("Europe/London")
-BUSINESS_DAY_STARTS = time(4, 0)
 
 SchoolPeriod = Literal["term", "half_term", "holiday", "inset", "unknown"]
 DOW_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -39,24 +38,29 @@ def london_date(instant: datetime) -> date:
 
 
 def sale_business_date(sold_at: datetime) -> date:
-    """The business date of a till sale or booking sale, with the 04:00 cut-off (R2.5)."""
-    _require_aware(sold_at)
-    local = sold_at.astimezone(LONDON)
-    if local.time() < BUSINESS_DAY_STARTS:
-        return local.date() - timedelta(days=1)
-    return local.date()
+    """The business date of a till sale or booking sale: its London date (R2.5).
+
+    No late-night cut-off since 2026-11-30, so it is london_date; kept as its own name so
+    every sale's date goes through the rule the spec names.
+    """
+    return london_date(sold_at)
 
 
-def business_day_bounds(business_date: date) -> tuple[datetime, datetime]:
-    """The UTC instants [start, end) of a trading business day: 04:00 to 04:00 London."""
-    start = datetime.combine(business_date, BUSINESS_DAY_STARTS, LONDON)
-    end = datetime.combine(business_date + timedelta(days=1), BUSINESS_DAY_STARTS, LONDON)
+def london_days_bounds(date_from: date, date_to: date) -> tuple[datetime, datetime]:
+    """The UTC instants [start, end) from 00:00 London on date_from to midnight after date_to.
+
+    The range an import replaces (R5.8). Across a clock change a day has 23 or 25 hours.
+    """
+    if date_from > date_to:
+        raise ValueError("date_from is after date_to")
+    start = datetime.combine(date_from, time(0, 0), LONDON)
+    end = datetime.combine(date_to + timedelta(days=1), time(0, 0), LONDON)
     return start.astimezone(UTC), end.astimezone(UTC)
 
 
 def business_day_hours(business_date: date) -> float:
-    """Length of a trading business day in hours: 24, or 23 or 25 across a clock change."""
-    start, end = business_day_bounds(business_date)
+    """Length of a business day in hours: 24, or 23 or 25 across a clock change."""
+    start, end = london_days_bounds(business_date, business_date)
     return (end - start).total_seconds() / 3600
 
 

@@ -1,4 +1,4 @@
-"""Business dates and calendar rows: spec R2.1, R2.3, R2.5, R6.1, R6.2, R8.3."""
+"""Business dates and calendar rows: spec R2.1, R2.3, R2.5, R5.8, R6.1, R6.2, R8.3."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
 
@@ -6,10 +6,10 @@ import pytest
 
 from arcadehub.core.calendar import (
     SchoolPeriodEntry,
-    business_day_bounds,
     business_day_hours,
     calendar_rows,
     london_date,
+    london_days_bounds,
     sale_business_date,
     school_period_for,
 )
@@ -39,68 +39,55 @@ def test_r2_1_naive_datetimes_are_refused() -> None:
         london_date(datetime(2026, 1, 10, 12, 0))  # noqa: DTZ001
 
 
-# --- R2.5: 04:00 cut-off for sales --------------------------------------------
+# --- R2.5: sales belong to their London calendar date (no cut-off) --------------
 
 
 @pytest.mark.parametrize(
     ("sold_at", "expected"),
     [
-        (utc(2026, 1, 10, 3, 59), date(2026, 1, 9)),  # 03:59 GMT
-        (utc(2026, 1, 10, 4, 0), date(2026, 1, 10)),  # 04:00 GMT
-        (utc(2026, 1, 10, 0, 0), date(2026, 1, 9)),  # midnight GMT
-        (utc(2026, 6, 13, 1, 30), date(2026, 6, 12)),  # 02:30 BST
-        (utc(2026, 6, 13, 2, 59), date(2026, 6, 12)),  # 03:59 BST
-        (utc(2026, 6, 13, 3, 0), date(2026, 6, 13)),  # 04:00 BST
+        (utc(2026, 1, 10, 0, 0), date(2026, 1, 10)),  # midnight GMT
+        (utc(2026, 1, 10, 3, 59), date(2026, 1, 10)),  # 03:59 GMT: no longer the day before
+        (utc(2026, 1, 9, 23, 59), date(2026, 1, 9)),  # 23:59 GMT
+        (utc(2026, 6, 13, 1, 30), date(2026, 6, 13)),  # 02:30 BST
         (utc(2026, 6, 12, 22, 59), date(2026, 6, 12)),  # 23:59 BST
+        (utc(2026, 6, 12, 23, 0), date(2026, 6, 13)),  # 00:00 BST
     ],
 )
-def test_r2_5_sales_before_0400_london_belong_to_the_previous_business_date(
+def test_r2_5_a_sale_belongs_to_its_london_calendar_date_with_no_cut_off(
     sold_at: datetime, expected: date
 ) -> None:
     assert sale_business_date(sold_at) == expected
 
 
 def test_r2_5_session_at_keeps_its_own_date() -> None:
-    # A booking bought and visited at 02:30 BST: the sale is the previous business
-    # date, the session stays on its own calendar date.
-    instant = utc(2026, 6, 13, 1, 30)
-    assert sale_business_date(instant) == date(2026, 6, 12)
-    assert london_date(instant) == date(2026, 6, 13)
+    instant = utc(2026, 6, 13, 1, 30)  # 02:30 BST
+    assert sale_business_date(instant) == london_date(instant) == date(2026, 6, 13)
 
 
 # --- R2.3: clock-change days --------------------------------------------------
 
 
-def test_r2_3_autumn_repeated_hour_lands_on_the_previous_business_date() -> None:
+def test_r2_3_autumn_repeated_hour_lands_on_its_own_date() -> None:
     # 25 Oct 2026: 01:00-02:00 London happens twice (BST, then GMT).
-    first = utc(2026, 10, 25, 0, 30)  # 01:30 BST
-    second = utc(2026, 10, 25, 1, 30)  # 01:30 GMT
-    assert sale_business_date(first) == date(2026, 10, 24)
-    assert sale_business_date(second) == date(2026, 10, 24)
-    assert sale_business_date(utc(2026, 10, 25, 3, 59)) == date(2026, 10, 24)  # 03:59 GMT
-    assert sale_business_date(utc(2026, 10, 25, 4, 0)) == date(2026, 10, 25)  # 04:00 GMT
-
-
-def test_r2_3_cut_off_uses_london_time_not_utc() -> None:
-    # 03:30 UTC on 24 Oct is 04:30 BST: already the new business day.
-    assert sale_business_date(utc(2026, 10, 24, 3, 30)) == date(2026, 10, 24)
+    assert sale_business_date(utc(2026, 10, 24, 22, 59)) == date(2026, 10, 24)  # 23:59 BST
+    assert sale_business_date(utc(2026, 10, 25, 0, 30)) == date(2026, 10, 25)  # 01:30 BST
+    assert sale_business_date(utc(2026, 10, 25, 1, 30)) == date(2026, 10, 25)  # 01:30 GMT
 
 
 def test_r2_3_spring_skipped_hour() -> None:
     # 29 Mar 2026: London jumps from 01:00 GMT to 02:00 BST.
-    assert sale_business_date(utc(2026, 3, 29, 0, 59)) == date(2026, 3, 28)  # 00:59 GMT
-    assert sale_business_date(utc(2026, 3, 29, 1, 0)) == date(2026, 3, 28)  # 02:00 BST
-    assert sale_business_date(utc(2026, 3, 29, 2, 59)) == date(2026, 3, 28)  # 03:59 BST
-    assert sale_business_date(utc(2026, 3, 29, 3, 0)) == date(2026, 3, 29)  # 04:00 BST
+    assert sale_business_date(utc(2026, 3, 28, 23, 59)) == date(2026, 3, 28)  # 23:59 GMT
+    assert sale_business_date(utc(2026, 3, 29, 0, 59)) == date(2026, 3, 29)  # 00:59 GMT
+    assert sale_business_date(utc(2026, 3, 29, 1, 0)) == date(2026, 3, 29)  # 02:00 BST
 
 
 @pytest.mark.parametrize(
     ("business_date", "hours"),
     [
-        (date(2026, 3, 28), 23),  # Sat 04:00 GMT to Sun 04:00 BST
-        (date(2026, 3, 29), 24),
-        (date(2026, 10, 24), 25),  # Sat 04:00 BST to Sun 04:00 GMT
-        (date(2026, 10, 25), 24),
+        (date(2026, 3, 29), 23),  # the clocks go forward
+        (date(2026, 3, 28), 24),
+        (date(2026, 10, 25), 25),  # the clocks go back
+        (date(2026, 10, 24), 24),
         (date(2026, 6, 13), 24),
     ],
 )
@@ -110,16 +97,17 @@ def test_r2_3_business_days_across_a_clock_change_have_23_or_25_hours(
     assert business_day_hours(business_date) == hours
 
 
-def test_r2_3_business_day_bounds_are_utc_and_contiguous() -> None:
-    start, end = business_day_bounds(date(2026, 10, 24))
-    assert start == utc(2026, 10, 24, 3, 0)
-    assert end == utc(2026, 10, 25, 4, 0)
-    assert business_day_bounds(date(2026, 10, 25))[0] == end
+def test_r5_8_import_range_bounds_are_london_midnights_in_utc() -> None:
+    start, end = london_days_bounds(date(2026, 10, 24), date(2026, 10, 25))
+    assert start == utc(2026, 10, 23, 23, 0)  # 00:00 BST
+    assert end == utc(2026, 10, 26, 0, 0)  # 00:00 GMT
+    with pytest.raises(ValueError, match="after"):
+        london_days_bounds(date(2026, 10, 25), date(2026, 10, 24))
 
 
 def test_r2_3_every_minute_of_a_business_day_maps_back_to_it() -> None:
-    for day in (date(2026, 3, 28), date(2026, 10, 24)):
-        start, end = business_day_bounds(day)
+    for day in (date(2026, 3, 29), date(2026, 10, 25)):
+        start, end = london_days_bounds(day, day)
         t = start
         while t < end:
             assert sale_business_date(t) == day

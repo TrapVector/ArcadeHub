@@ -631,8 +631,7 @@ VIEWS: tuple[ViewDef, ...] = (
                 "business_date",
                 "date",
                 _DATE,
-                "sold_at's business date, with the 04:00 cut-off. "
-                "For a refund, the refund's own date.",
+                "sold_at as a Europe/London date. For a refund, the refund's own date.",
                 "fact_takings.business_date",
             ),
             ColumnDef(

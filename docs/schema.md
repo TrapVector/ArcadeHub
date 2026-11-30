@@ -19,7 +19,7 @@ Producers: `hub migrate` (creates everything), the sync job and `/import` (inges
 - **`unit_id`**: the arcade site, on every table. Today there's one row in `dim_unit`.
 - **`source`**: one platform feed (spec §4 Terms), a key into `dim_source`. M1 sources: `bank_holidays`, `meta_page`, `instagram`, `meta_content`, `instagram_stories`, `meta_ads`, `beyonk`, `sumup`.
 - **`platform`**: what a person calls the place the data came from. Marketing: `meta` (later `google`, `chatgpt`, `reddit`). Organic and content: `facebook`, `instagram` (`meta_content` covers both, so its own platform is `meta`, and each item says which). Takings: `till` (SumUp) and `bookings` (Beyonk). Bank holidays: `gov_uk`. Views show `platform`; tables store `source`, and `dim_source` maps one to the other.
-- **Business date** (`date`, `business_date`): a date in Europe/London (R2.1). Marketing and organic rows use the platform's own calendar day. Takings use the 04:00 cut-off (R2.5).
+- **Business date** (`date`, `business_date`): a date in Europe/London (R2.1). Marketing and organic rows use the platform's own calendar day. Takings use the date they were paid on, with no late-night cut-off (R2.5).
 - **Timestamps** are `timestamptz`, stored and shown in UTC (R2.1), and end in `_at`.
 - **Money** is `numeric`, never a float (R3.1), GBP only (R3.3), and every money column ends in `_gbp`. Its definition says net or gross of VAT (R3.2). Ad-platform money has 6 decimal places (Google reports micros); takings have 2.
 - **Nulls**: a metric the platform didn't give is null, never zero (R4.3). A value Meta withheld for being small is null and its column name is listed in `below_threshold` (R4.7).
@@ -268,7 +268,7 @@ Grain: one row per till sale or booking, refund included, identified by the sour
 | `transaction_id` | text | no | The source's own transaction or order ID. Primary key with `source`. |
 | `kind` | text | no | `sale` or `refund`. |
 | `sold_at` | timestamptz | no | When it was paid (or refunded). |
-| `business_date` | date | no | `sold_at`'s business date, with the 04:00 cut-off (R2.5). For a refund, the refund's own date (R5.7). |
+| `business_date` | date | no | `sold_at` as a Europe/London date (R2.5). For a refund, the refund's own date (R5.7). |
 | `session_at` | timestamptz | yes | Bookings only: when the visit is. |
 | `session_date` | date | yes | `session_at` as a Europe/London date, with no cut-off (R2.5). |
 | `original_business_date` | date | yes | Refunds only, when the export gives it: the business date of the sale it refunds (R5.7). |
