@@ -358,6 +358,11 @@ If step 5 ran before task 6, add the import token now, **before task 6's pull re
 
 ```bash
 openssl rand -base64 32 | tr -d '\n' | gcloud secrets create import-token --data-file=-
+```
+
+Wait a minute or two before the next block: Google can take that long before a new secret can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create command.
+
+```bash
 gcloud secrets add-iam-policy-binding import-token --role=roles/secretmanager.secretAccessor \
   --member="serviceAccount:arcadehub-service@$PROJECT_ID.iam.gserviceaccount.com"
 ```
