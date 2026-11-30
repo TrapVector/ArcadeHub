@@ -1,0 +1,6 @@
+"type","created_utc","created_local","transaction_id","source_transaction_id","customer_name","customer_email","currency","amount","payment_processor","net_processing_fee","net_beyonk_fee","beyonk_vat","gross_fees","net_revenue","description","payout_id","payout_arrival"
+"charge","2026-11-02T10:15:00Z","2026-11-02 10:15:00","ch_SYNTH0001",,"Test Person","test.person@example.com","gbp","25","beyonk","0.60","0.80","0.28","1.68","23.32","[Beyonk] Synthetic Ticket (syn001)","po_SYNTH01","2026-11-09"
+"charge","2026-11-03T00:30:00Z","2026-11-03 00:30:00","ch_SYNTH0002",,"Another Tester","another@example.com","gbp","62.3","beyonk","1.45","1.92","0.67","4.04","58.26","[Beyonk] Synthetic Party (syn002)",,
+"refund","2026-11-04T09:00:00Z","2026-11-04 09:00:00","re_SYNTH0003","ch_SYNTH0001","Test Person","test.person@example.com","gbp","-25","beyonk","0","0","0","0","-25","[Beyonk] Synthetic Ticket (syn001)",,
+"refund","2026-11-05T12:00:00Z","2026-11-05 12:00:00","re_SYNTH0004","ch_SYNTH0099","Old Customer","old@example.com","GBP","-10.5","beyonk",,,,,"-10.5","[Beyonk] Synthetic Ticket (syn001)",,
+"charge","2026-11-08T23:59:59Z","2026-11-08 23:59:59","ch_SYNTH0005",,"Late Tester","late@example.com","gbp","0","beyonk","0","0","0","0","0","[Beyonk] Free Synthetic Pass (syn003)",,

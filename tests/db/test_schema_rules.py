@@ -106,7 +106,7 @@ def test_rule_4_money_columns_are_numeric_and_named_gbp(db: psycopg.Connection) 
     assert not [r for r in rows if r[2] in ("real", "double precision", "money")]
     # Non-money numerics are a short, known list; a new one must be reviewed here.
     other = {(t, c) for t, c, ty in rows if ty == "numeric" and not c.endswith("_gbp")}
-    allowed = {"conversions", "frequency"}
+    allowed = {"conversions", "frequency", "vat_rate"}
     assert {c for _, c in other} <= allowed, other
 
 

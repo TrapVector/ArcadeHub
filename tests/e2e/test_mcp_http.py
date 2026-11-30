@@ -33,6 +33,7 @@ from tests.support.synthetic import CAPTIONS, TAKINGS_ROWS, seed
 pytestmark = pytest.mark.e2e
 
 TOKEN = "synthetic-e2e-token-" + secrets.token_hex(8)
+IMPORT_TOKEN = "synthetic-e2e-import-" + secrets.token_hex(8)
 INITIALIZE = {
     "jsonrpc": "2.0",
     "id": 1,
@@ -54,7 +55,10 @@ def _free_port() -> int:
 
 @contextmanager
 def _server(
-    reader_database_url: str, context_database_url: str, log: Path | None = None
+    reader_database_url: str,
+    context_database_url: str,
+    log: Path | None = None,
+    ingest_database_url: str | None = None,
 ) -> Iterator[str]:
     """The server's URL. Its stdout and stderr go to log, if given, to check what it logs."""
     port = _free_port()
@@ -62,8 +66,14 @@ def _server(
     env = {
         **os.environ,
         "ARCADEHUB_MCP_TOKEN": TOKEN,
+        "ARCADEHUB_IMPORT_TOKEN": IMPORT_TOKEN,
         "ARCADEHUB_DB_URLS": json.dumps(
-            {"reader": reader_database_url, "context": context_database_url}
+            {
+                "reader": reader_database_url,
+                "context": context_database_url,
+                # Only /import uses it; tests that don't import never reach it.
+                "ingest": ingest_database_url or reader_database_url,
+            }
         ),
     }
     proc = subprocess.Popen(
@@ -95,10 +105,12 @@ def _server(
 
 
 @pytest.fixture(scope="module")
-def server_url(migrated_database_url: str, reader_url: str, context_url: str) -> Iterator[str]:
+def server_url(
+    migrated_database_url: str, reader_url: str, context_url: str, ingest_url: str
+) -> Iterator[str]:
     with psycopg.connect(migrated_database_url) as conn:
         seed(conn)
-    with _server(reader_url, context_url) as url:
+    with _server(reader_url, context_url, ingest_database_url=ingest_url) as url:
         yield url
 
 
@@ -360,7 +372,11 @@ def test_rule12_annotations_and_school_periods_cannot_be_changed_through_query(
 
 def test_server_refuses_to_start_without_the_context_database_url() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("ARCADEHUB_")}
-    env |= {"ARCADEHUB_MCP_TOKEN": TOKEN, "ARCADEHUB_DB_URLS": '{"reader": "host=x"}'}
+    env |= {
+        "ARCADEHUB_MCP_TOKEN": TOKEN,
+        "ARCADEHUB_IMPORT_TOKEN": IMPORT_TOKEN,
+        "ARCADEHUB_DB_URLS": '{"reader": "host=x"}',
+    }
     proc = subprocess.run(
         [sys.executable, "-m", "arcadehub.server", "--port", str(_free_port())],
         env=env,

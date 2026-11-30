@@ -17,6 +17,7 @@ from arcadehub.adapters.secrets import (
     Secret,
     database_url,
 )
+from arcadehub.cli import import_command
 from arcadehub.cli import sync as sync_commands
 from arcadehub.clock import SystemClock
 from arcadehub.db import migrate as migrations
@@ -29,6 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hub", description="ArcadeHub command-line tools.")
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.add_parser("migrate", help="Apply database migrations.")
+    import_command.add_parser(commands)
     sync_commands.add_commands(commands)
     return parser
 
@@ -113,6 +115,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "migrate":
         return run_migrate()
+    if args.command == "import":
+        return import_command.run_import(args)
     if args.command in ("sync", "backfill", "rebuild"):
         return run_sync_command(args)
     parser.print_help()

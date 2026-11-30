@@ -10,8 +10,10 @@ from pydantic import Field
 from starlette.middleware import Middleware
 
 from arcadehub.adapters.secrets import Secret, Secrets
+from arcadehub.clock import Clock, SystemClock
 from arcadehub.core.results import DEFAULT_MAX_ROWS, ToolCallError
 from arcadehub.server.auth import BearerAuthMiddleware
+from arcadehub.server.import_endpoint import IMPORT_PATH, import_handler
 from arcadehub.server.tools import catalogue, context, query
 
 # docs/mcp-api.md "Versioning and migration": reported in the MCP server info.
@@ -19,7 +21,15 @@ CONTRACT_VERSION = "arcadehub-tools/v1"
 MCP_PATH = "/mcp"
 
 
-def build_server(*, reader_database_url: str, context_database_url: str) -> FastMCP:
+def build_server(
+    *,
+    reader_database_url: str,
+    context_database_url: str,
+    ingest_database_url: str | None = None,
+    clock: Clock | None = None,
+) -> FastMCP:
+    """The MCP tools, and `POST /import` when an ingest URL is given (the service always
+    gives one; in-process tool tests don't need it)."""
     # mask_error_details: an unexpected exception reaches Claude as a bare
     # "Error calling tool", never its text (which could hold connection details).
     mcp = FastMCP("ArcadeHub", version=CONTRACT_VERSION, mask_error_details=True)
@@ -64,6 +74,10 @@ def build_server(*, reader_database_url: str, context_database_url: str) -> Fast
             )
         )
 
+    if ingest_database_url is not None:
+        handler = import_handler(ingest_database_url, clock or SystemClock())
+        mcp.custom_route(IMPORT_PATH, methods=["POST"], include_in_schema=False)(handler)
+
     return mcp
 
 
@@ -76,4 +90,11 @@ def _contract_errors(call: Callable[[], str]) -> str:
 
 
 def http_middleware(secrets: Secrets) -> list[Middleware]:
-    return [Middleware(BearerAuthMiddleware, token=secrets.get(Secret.MCP_TOKEN))]
+    """The token check in front of everything: the MCP token, and on /import its own."""
+    return [
+        Middleware(
+            BearerAuthMiddleware,
+            token=secrets.get(Secret.MCP_TOKEN),
+            path_tokens={IMPORT_PATH: secrets.get(Secret.IMPORT_TOKEN)},
+        )
+    ]

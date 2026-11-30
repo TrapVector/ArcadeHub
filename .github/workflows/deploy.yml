@@ -84,7 +84,7 @@ jobs:
         run: |
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "arcadehub-service@$PROJECT.iam.gserviceaccount.com" \
-            --set-secrets "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_DB_URLS=db-urls:latest" \
+            --set-secrets "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_IMPORT_TOKEN=import-token:latest,ARCADEHUB_DB_URLS=db-urls:latest" \
             --min-instances 0 --max-instances 2 --cpu 1 --memory 512Mi --cpu-throttling \
             --quiet --no-user-output-enabled >/dev/null 2>&1
       - name: Deploy the sync job

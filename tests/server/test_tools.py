@@ -46,7 +46,10 @@ def test_query_result_truncates_with_freshness_caveats_and_money(reader_url: str
         "2026-11-02,10.00",
         "2026-11-03,10.00",
     ]
-    assert "# caveat: Net amounts are taken as ex-VAT until confirmed against the exports." in lines
+    assert (
+        "# caveat: Bookings have no ex-VAT amount (amount_net_gbp is null), "
+        "so compare till and bookings on amount_gross_gbp."
+    ) in lines
 
 
 def test_query_result_marks_free_text_untrusted(reader_url: str) -> None:

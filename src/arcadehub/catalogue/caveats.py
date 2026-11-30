@@ -7,6 +7,8 @@ worked out from the data by the functions at the end.
 from dataclasses import dataclass
 from datetime import date
 
+from arcadehub.catalogue.views import VIEWS
+
 ALL = "all"
 BUSINESS_TIME_ZONE = "Europe/London"
 
@@ -25,8 +27,8 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
     ),
     Caveat(
         ALL,
-        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp is inc-VAT; "
-        "conversion_value_gbp is as reported. "
+        "spend_gbp and amount_net_gbp are ex-VAT; amount_gross_gbp and fees_gbp are inc-VAT; "
+        "vat_gbp is the VAT itself; conversion_value_gbp is as reported. "
         "Say so before adding or comparing net and gross figures.",
     ),
     Caveat(
@@ -48,24 +50,36 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
         "Instagram withholds some metrics for accounts under 100 followers; those are null.",
     ),
     Caveat("v_marketing_daily", "meta_ads conversions for the last 28 days may still change."),
-    Caveat("v_takings", "Net amounts are taken as ex-VAT until confirmed against the exports."),
+    Caveat(
+        "v_takings",
+        "Bookings have no ex-VAT amount (amount_net_gbp is null), "
+        "so compare till and bookings on amount_gross_gbp.",
+    ),
+    Caveat(
+        "v_takings",
+        "Bookings have no session dates yet (session_at is null): "
+        "their business_date is the date they were bought.",
+    ),
     Caveat(
         "v_takings",
         "Some in-person bookings are paid at the till as MISC, so a total across till and "
         "bookings may count them twice. Report the two separately.",
     ),
+    Caveat("v_takings_items", "Only till sales have lines so far; bookings have none yet."),
 )
 
 
-def takings_coverage(source: str, covered_to: date | None) -> Caveat:
-    """R5.10: how far an import source's takings reach."""
+def takings_coverage(source: str, covered_to: date | None) -> list[Caveat]:
+    """R5.10: how far an import source's takings reach, on every view holding them."""
     if covered_to is None:
-        return Caveat("v_takings", f"{source} has no imports yet.")
-    return Caveat(
-        "v_takings",
-        f"{source} takings cover business dates up to {covered_to.isoformat()}. "
-        "Later dates aren't in yet; they aren't zero.",
-    )
+        text = f"{source} has no imports yet."
+    else:
+        text = (
+            f"{source} takings cover business dates up to {covered_to.isoformat()}. "
+            "Later dates aren't in yet; they aren't zero."
+        )
+    views = [v.name for v in VIEWS if source in v.sources and v.name.startswith("v_takings")]
+    return [Caveat(view, text) for view in views]
 
 
 def account_time_zone(source: str, account_id: str, time_zone: str | None) -> Caveat | None:

@@ -66,10 +66,11 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 ### 6. Takings and bookings import
 **Depends on:** 5. **Touches:** `docs/beyonk-export-format.md`, `docs/sumup-export-format.md` (new), `migrations/0002_*.sql` if needed, `src/arcadehub/sources/beyonk_csv/`, `src/arcadehub/sources/sumup_csv/`, `src/arcadehub/server/import_endpoint.py`, `src/arcadehub/cli/`, `tests/`, `setup/local-setup.md` (new).
 - Jeff reads out the column headers of each export (names only, no rows). From those, write the two CSV contract docs from `docs/contract-template.md` (DRAFT, then v1 on approval), with synthetic fixtures in `tests/fixtures/`.
-- `POST /import` (spec §5.5) with its own token; `hub import <beyonk|sumup> <file>` sends the file there. Validates the whole file before writing (R5.4); replaces whole business days it covers (R5.8); dedupes by the source's ID (R5.2); drops personal fields before storing the raw copy (R9.1); records `sold_at` and `session_at` for bookings (R5.3) and applies the 04:00 cut-off (R2.5); refunds on their own date (R5.7). Prints counts and the date range, never figures.
+- `POST /import` (spec §5.5) with its own token; `hub import <beyonk|sumup> <file>` sends the file there. Validates the whole file before writing (R5.4); replaces whole business days it covers (R5.8); dedupes by the source's ID (R5.2); drops personal fields before storing the raw copy (R9.1); records `sold_at` (and `session_at` once a bookings export exists, 6b) with business dates by calendar day (R2.5, cut-off dropped 2026-11-30); refunds on their own date (R5.7). Prints counts and the date range, never figures.
 - `catalogue` shows each import source's coverage (R5.10) and the caveats for R3.4 and R5.6.
 - `setup/local-setup.md`: installing uv in WSL and running `hub import` locally with the import token in `.env`.
 - **Ask first:** the column headers (names only) for both exports; confirm the `import-token` secret exists; whether Jeff wants sessions to run imports (then the credential step in `docs/before-you-start.md`).
+- Agreed 2026-11-30: SumUp is imported as two CSVs saved from its xlsx (Sales, Sales Items), and till line items go in their own table; Beyonk money is stored gross with fees, with no ex-VAT amount (R3.4); the import names its date range and `--trim` drops rows outside it (R5.8); sessions can run imports. Details in `docs/decisions.md`.
 - **Done when:** both contract docs are approved as v1; importing a synthetic file twice leaves every day's row count unchanged; an overlapping file removes a voided row and says so; a file with one bad row imports nothing and names the row and column; Jeff's first real import runs from WSL and `catalogue` shows its coverage.
 
 ### 6a. Import investigation: refunds, VAT and MISC payments
@@ -78,6 +79,13 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 - If a finding changes an import rule (for example how refunds are signed), make the change with its tests, behind Jeff's approval of the spec change.
 - **Ask first:** which week to use; for O4, whether Jeff can name a few known in-person party bookings in that week by date only (no customer details).
 - **Done when:** findings on O2, O3 and O4 are recorded in the spec (resolved, or as new numbered questions); any changed rule has a named test; R3.4's caveat is removed if net is confirmed ex-VAT.
+
+### 6b. Beyonk bookings export: session dates, cancellations and line items
+**Depends on:** 6. **Touches:** `docs/beyonk-bookings-export-format.md` (new), `migrations/0003_*.sql` or later if needed, `src/arcadehub/sources/beyonk_csv/`, `docs/schema.md`, `tests/`.
+- Beyonk's transactions export (task 6) has no session date, no cancelled bookings and no line items (spec O18). Its bookings export, arranged by sale date, has them, matched to transactions by booking reference.
+- A contract doc for that export (DRAFT, then v1), synthetic fixtures, and `hub import beyonk-bookings`: fills `session_at` and `session_date` (R5.3), records cancellations, and adds Beyonk line items to `fact_takings_item`. Removes the "no session dates yet" caveat.
+- **Ask first:** the export's column headers (names only); how a booking reference appears in the transactions export (it may need `description` or another column); how cancellations show.
+- **Done when:** the contract doc is approved as v1; "by session date" answers work on synthetic data; re-importing leaves row counts unchanged; Jeff's first real bookings import runs and `catalogue` shows its coverage.
 
 ### 7. Scheduled sync and failure reporting *(parallel ok, alongside 6)*
 **Depends on:** 5. **Touches:** `src/arcadehub/sync/`, `src/arcadehub/sources/bank_holidays/`, `src/arcadehub/adapters/github_issues.py`, `migrations/0003_*.sql` if needed, `docs/deploy.md`, `tests/`.
