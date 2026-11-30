@@ -5,3 +5,7 @@
 # entries added on both sides are kept instead of conflicting. (GitHub's web
 # conflict check ignores this; merging main locally before finishing applies it.)
 docs/decisions.md merge=union
+
+# Synthetic export fixtures are kept byte for byte: Excel writes CRLF line endings and a
+# byte-order mark, and the import must read them as they come.
+tests/fixtures/**/*.csv -text
