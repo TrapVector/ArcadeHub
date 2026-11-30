@@ -465,3 +465,19 @@ Format:
 - **Alternatives:** `🤖 Claude:` on the job's posts; a test source with its own `dim_source` row; retries on the job; the stories scheduler now, paused.
 - **Who:** Jeff (answers); Claude (drafts)
 - **Revisit if:** issues get noisy; Google's alerting prices change before September 2027.
+
+## 2026-11-30 — Task 7: implementation choices
+- **Context:** Details task 7 leaves open (decide and log).
+- **Decision:**
+  - **Run lifecycle:** the runner commits a `running` row to `sync_log` first, so even a crash leaves a trace. Raw payloads are committed as soon as a source stores them (R1.5), so a payload the parser then rejects is kept for a rebuild after the fix. Facts and the `success` row commit together; on failure the facts roll back and a `failed` row is committed (R1.1, R1.6, spec §7).
+  - **Error summaries:** only a `SyncError`'s own summary is stored. Any other exception is named by type alone (`Unexpected error (ValueError). …`), and a database error gets a fixed sentence, because their messages can quote values (R1.6, R9.2).
+  - **Bank holidays:** each daily run fetches GOV.UK's whole list, stores it (about 20 KB, so about 7 MB a year in `raw_payload`), and rewrites the calendar for every year the list covers (about 3,650 rows). Backfill and rebuild write only the dates asked that the list covers; dates outside it aren't written, rather than saying "no bank holiday" for an unpublished year. A rebuild with nothing stored fails with a new error type, `no_raw_payload`.
+  - **Counts:** `write_calendar` now returns new and rewritten dates. Every existing date it rewrites counts as updated, changed or not.
+  - **Backfill chunks (R1.4):** each chunk is its own sync run and transaction, and a failed chunk doesn't stop the rest. Re-running one chunk is `hub backfill` with that chunk's dates. The spec's "separate job execution" is read as a separate run: backfills are run by hand, not by the scheduled job.
+  - **Retries:** the GOV.UK client tries 3 times, waiting 2 then 4 seconds, on timeouts, connection errors, 429 and 5xx; other statuses fail at once.
+  - **Issues:** the job finds its own open issue by the hidden marker, not the title, and ignores pull requests the issues endpoint lists. Comments carry hidden markers too, so `recovered` is posted once, and again only after a `failed again`. If `sync_log` itself can't be written, the issue says `Run: not recorded`; if the database can't be reached at all, the command exits 1 with no issue, and the email alert covers it.
+  - **Job tasks:** `hub sync --scheduled` picks `SCHEDULED[CLOUD_RUN_TASK_INDEX]` from `arcadehub.sync.registry`, which is append-only so indexes stay put; a test ties the workflow's `--tasks` to its length.
+  - **Trailing windows (R1.2):** `core/sync_dates.trailing_window` (the last N whole days before today) is ready for the API sources; bank holidays re-pulls everything, so it doesn't use it.
+- **Alternatives:** one transaction for the whole run (a bad payload would be lost); storing exception messages; writing calendar years GOV.UK hasn't published; matching issues by title.
+- **Who:** Claude (M1 task 7)
+- **Revisit if:** `raw_payload` growth matters (store the bank holidays list only when its checksum changes); a source needs runs longer than the job's 10-minute task timeout.
