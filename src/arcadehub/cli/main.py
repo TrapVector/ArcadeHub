@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 import psycopg
 
+from arcadehub.cli import import_command
 from arcadehub.db import migrate as migrations
 
 DATABASE_URL_VAR = "ARCADEHUB_DATABASE_URL"
@@ -16,6 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hub", description="ArcadeHub command-line tools.")
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.add_parser("migrate", help="Apply database migrations.")
+    import_command.add_parser(commands)
     return parser
 
 
@@ -59,5 +61,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "migrate":
         return run_migrate()
+    if args.command == "import":
+        return import_command.run_import(args)
     parser.print_help()
     return 0

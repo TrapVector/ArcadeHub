@@ -143,3 +143,24 @@ def test_r9_1_without_drops_named_columns_and_mentions_ignores_case() -> None:
     assert without({"a": "1", "name": "x"}, ["name"]) == {"a": "1"}
     assert mentions("Birthday PARTY", "party")
     assert not mentions(None, "party")
+
+
+def test_summary_lines_give_counts_and_dates_only() -> None:
+    from arcadehub.core.imports import ImportResult, summary_lines
+
+    one_day = ImportResult("beyonk", date(2026, 11, 2), date(2026, 11, 2), 1, 0, 0, 0)
+    assert summary_lines(one_day) == [
+        "Imported beyonk: 2026-11-02 to 2026-11-02 (1 day).",
+        "Rows: 1 new, 0 unchanged, 0 replaced, 0 removed (no longer in the file).",
+    ]
+    trimmed = ImportResult("beyonk", date(2026, 6, 1), date(2026, 6, 30), 0, 0, 0, 0, trimmed=1500)
+    assert summary_lines(trimmed)[-1] == "Trimmed: 1,500 rows outside the dates."
+
+
+def test_failure_lines_count_every_problem() -> None:
+    from arcadehub.core.imports import failure_lines
+
+    assert failure_lines(['Row 3, column "type": is empty.'], 1) == [
+        "Nothing imported: 1 problem.",
+        'Row 3, column "type": is empty.',
+    ]
