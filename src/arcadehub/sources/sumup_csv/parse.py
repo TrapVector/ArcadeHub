@@ -18,8 +18,8 @@ from arcadehub.core.imports import (
     InvalidImportError,
     Money,
     OptionalCount,
-    OptionalDecimal,
     OptionalMoney,
+    OptionalRate,
     OptionalText,
     ParsedImport,
     Problem,
@@ -179,7 +179,7 @@ class ItemRow(BaseModel):
     product_name: OptionalText = Field(default=None, alias="Product Name")
     category: OptionalText = Field(default=None, alias="Category")
     quantity: OptionalCount = Field(default=None, alias="Quantity")
-    vat_rate: OptionalDecimal = Field(default=None, alias="VAT Rate")
+    vat_rate: OptionalRate = Field(default=None, alias="VAT Rate")
     net: Money = Field(alias="Net")
     vat: OptionalMoney = Field(default=None, alias="VAT")
     total: Money = Field(alias="Total")

@@ -12,7 +12,7 @@ from arcadehub.core.imports import (
     InvalidImportError,
     Money,
     OptionalCount,
-    OptionalDecimal,
+    OptionalRate,
     Problem,
     UkDate,
     mentions,
@@ -51,7 +51,7 @@ class _Row(BaseModel):
     day: UkDate
     at: ClockTime
     count: OptionalCount
-    rate: OptionalDecimal
+    rate: OptionalRate
 
 
 def _check(**values: str) -> list[str]:
@@ -90,7 +90,7 @@ def test_times_counts_and_rates() -> None:
     assert _check(at="09:05:07", count="-2", rate="5.5") == []
     assert _check(at="25:00") == ['Test file, row 7, column "at": not a real time.']
     assert _check(count="1.5") == ['Test file, row 7, column "count": not a whole number.']
-    assert _check(rate="20%") == ['Test file, row 7, column "rate": not a number like 20 or 5.5.']
+    assert _check(rate="20%") == ['Test file, row 7, column "rate": not a rate like 20 or 5.5.']
 
 
 def test_r5_4_a_problem_line_names_file_row_and_column_only() -> None:
@@ -163,4 +163,23 @@ def test_failure_lines_count_every_problem() -> None:
     assert failure_lines(['Row 3, column "type": is empty.'], 1) == [
         "Nothing imported: 1 problem.",
         'Row 3, column "type": is empty.',
+    ]
+
+
+def test_f3_values_the_database_couldnt_hold_are_refused_by_row_and_column() -> None:
+    assert _check(amount="9999999999.99") == []
+    assert _check(amount="10000000000") == [
+        'Test file, row 7, column "amount": is too large an amount.'
+    ]
+    assert _check(count=str(2**31)) == ['Test file, row 7, column "count": is too large a number.']
+    assert _check(rate="999.99") == []
+    for rate in ("1000", "20.125"):
+        assert _check(rate=rate) == ['Test file, row 7, column "rate": not a rate like 20 or 5.5.']
+
+
+def test_f3_a_nul_character_rejects_the_file() -> None:
+    with pytest.raises(InvalidImportError) as e:
+        read_csv(b"a,b\n1,\x002\n", CsvFormat("Test", ("a", "b")))
+    assert problem_lines(e.value.problems) == [
+        "has a NUL character, so it isn't a CSV export. Save it as CSV UTF-8."
     ]

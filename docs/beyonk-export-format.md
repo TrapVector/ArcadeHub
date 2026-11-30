@@ -50,7 +50,7 @@ The first line is the header. Every column below must be there, once, in any ord
 | `payout_id` | text | no | | `extra_json` |
 | `payout_arrival` | text | no | | `extra_json` |
 
-**Money** is a decimal with at most 2 places and an optional leading minus, for example `62.3`, `-12.50`, `0`. An empty optional money field is stored as null.
+**Money** is a decimal with at most 2 places, at most 10 digits before the point and an optional leading minus, for example `62.3`, `-12.50`, `0`. An empty optional money field is stored as null.
 
 **Not stored:** `amount_net_gbp` is null for bookings. The export has no ex-VAT amount, and one booking can mix VAT rates (spec R3.4). `session_at`, `session_date` and `quantity` are null until task 6b.
 
@@ -60,7 +60,7 @@ The first line is the header. Every column below must be there, once, in any ord
 
 The import reads the whole file first. Any problem means nothing is imported, and the error lists each problem's row (the spreadsheet row number: the header is row 1) and column, never a value (spec R5.4). Each rule has a passing and a failing test in `tests/sources/test_beyonk_parse.py`.
 
-1. The file is UTF-8 text (a byte-order mark is allowed). Its header has every column above, once, and no others. Otherwise it's rejected before any row is read, naming the missing, unexpected or repeated columns.
+1. The file is UTF-8 text (a byte-order mark is allowed) with no NUL characters. Its header has every column above, once, and no others. Otherwise it's rejected before any row is read, naming the missing, unexpected or repeated columns.
 2. The file has at least one row.
 3. `type` is `charge` or `refund`.
 4. `transaction_id` isn't empty, and no two rows share one.

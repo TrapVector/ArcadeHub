@@ -232,7 +232,7 @@ def test_rule_4_a_time_in_the_skipped_hour_is_refused() -> None:
             7,
             "VAT Rate",
             "20%",
-            'Sales Items file, row 7, column "VAT Rate": not a number like 20 or 5.5.',
+            'Sales Items file, row 7, column "VAT Rate": not a rate like 20 or 5.5.',
         ),
         (
             8,

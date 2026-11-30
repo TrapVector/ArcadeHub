@@ -67,7 +67,10 @@ def problem_lines(problems: Sequence[Problem], limit: int = MAX_PROBLEMS_SHOWN) 
 # --- value types -----------------------------------------------------------------------
 
 _MONEY = re.compile(r"-?\d+(?:\.\d{1,2})?")
-_DECIMAL = re.compile(r"-?\d+(?:\.\d+)?")
+_RATE = re.compile(r"-?\d{1,3}(?:\.\d{1,2})?")
+# What the columns hold (migrations 0001 and 0002): money numeric(12,2), integer counts.
+MAX_MONEY_DIGITS = 10
+MAX_COUNT = 2**31 - 1
 _COUNT = re.compile(r"-?\d+")
 _UTC_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z")
 _ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
@@ -100,6 +103,8 @@ def _money(value: Any) -> Decimal:
     text = _required(value)
     if not _MONEY.fullmatch(text):
         raise _bad("not an amount like 12.50 (at most 2 decimal places, no £ or commas)")
+    if len(text.lstrip("-").split(".")[0]) > MAX_MONEY_DIGITS:
+        raise _bad("is too large an amount")
     return Decimal(text)
 
 
@@ -107,12 +112,13 @@ def _optional_money(value: Any) -> Decimal | None:
     return _money(value) if _text(value) else None
 
 
-def _optional_decimal(value: Any) -> Decimal | None:
+def _optional_rate(value: Any) -> Decimal | None:
+    """A percentage as numeric(5,2) holds it: under 1000, at most 2 decimal places."""
     text = _text(value)
     if not text:
         return None
-    if not _DECIMAL.fullmatch(text):
-        raise _bad("not a number like 20 or 5.5")
+    if not _RATE.fullmatch(text):
+        raise _bad("not a rate like 20 or 5.5")
     return Decimal(text)
 
 
@@ -122,6 +128,8 @@ def _optional_count(value: Any) -> int | None:
         return None
     if not _COUNT.fullmatch(text):
         raise _bad("not a whole number")
+    if abs(int(text)) > MAX_COUNT:
+        raise _bad("is too large a number")
     return int(text)
 
 
@@ -163,7 +171,7 @@ RequiredText = Annotated[str, BeforeValidator(_required)]
 OptionalText = Annotated[str | None, BeforeValidator(_optional_text)]
 Money = Annotated[Decimal, BeforeValidator(_money)]
 OptionalMoney = Annotated[Decimal | None, BeforeValidator(_optional_money)]
-OptionalDecimal = Annotated[Decimal | None, BeforeValidator(_optional_decimal)]
+OptionalRate = Annotated[Decimal | None, BeforeValidator(_optional_rate)]
 OptionalCount = Annotated[int | None, BeforeValidator(_optional_count)]
 UtcTime = Annotated[datetime, BeforeValidator(read_utc_time)]
 UkDate = Annotated[date, BeforeValidator(read_uk_date)]
@@ -216,6 +224,10 @@ def read_csv(
         raise InvalidImportError(
             [Problem("isn't UTF-8 text. Save it as CSV UTF-8.", file=file)]
         ) from None
+    if "\x00" in text:
+        # Postgres can't store it, and no export has one: the file isn't what it seems.
+        reason = "has a NUL character, so it isn't a CSV export. Save it as CSV UTF-8."
+        raise InvalidImportError([Problem(reason, file=file)])
     reader = csv.reader(io.StringIO(text, newline=""))
     try:
         records = list(reader)

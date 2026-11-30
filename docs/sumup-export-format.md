@@ -30,10 +30,11 @@ hub import sumup --sales <sales.csv> --items <items.csv> --from <YYYY-MM-DD> --t
 
 Both files: rows 1 to 4 are SumUp's preamble and are skipped. Row 5 is the header. Data starts at row 6. Every column listed must be in the header, once, in any order, and no others. Values are plain text: no `£` signs, no thousands separators.
 
-- **Money:** a decimal with at most 2 places and an optional leading minus, for example `0.5`, `-13.00`. An empty optional money field is null.
+- **Money:** a decimal with at most 2 places, at most 10 digits before the point and an optional leading minus, for example `0.5`, `-13.00`. An empty optional money field is null.
 - **Date:** `YYYY-MM-DD`, or `DD/MM/YYYY` (how Excel in the UK may save it).
 - **Time:** `HH:MM:SS` or `HH:MM`, 24-hour.
-- **Count:** a whole number, optionally negative.
+- **Count:** a whole number, optionally negative, of at most 2,147,483,647 either way.
+- **Rate:** a percentage under 1000 with at most 2 decimal places, for example `20` or `5.5`.
 
 ## Fields: Sales
 
@@ -63,7 +64,7 @@ Both files: rows 1 to 4 are SumUp's preamble and are skipped. Row 5 is the heade
 | `Product Name` | text | no | `item_name` (untrusted text) |
 | `Category` | text | no | `category` (untrusted text) |
 | `Quantity` | count | no | `quantity` |
-| `VAT Rate` | a decimal, percent | no | `vat_rate`, for example `5` or `20` |
+| `VAT Rate` | rate | no | `vat_rate`, for example `5` or `20` |
 | `Net` | money | yes | `amount_net_gbp` (ex-VAT) |
 | `VAT` | money | no | `vat_gbp` |
 | `Total` | money | yes | `amount_gross_gbp` (inc-VAT) |
@@ -78,13 +79,13 @@ Both files: rows 1 to 4 are SumUp's preamble and are skipped. Row 5 is the heade
 
 The import reads both files first. Any problem means nothing is imported, and the error lists each problem's file, row (the spreadsheet row number: the header is row 5) and column, never a value (spec R5.4). Each rule has a passing and a failing test in `tests/sources/test_sumup_parse.py`.
 
-1. Each file is UTF-8 text (a byte-order mark is allowed), with at least 5 rows. Row 5 has every column for its sheet, once, and no others. Otherwise the file is rejected before any data row is read, naming the missing, unexpected or repeated columns.
+1. Each file is UTF-8 text (a byte-order mark is allowed) with no NUL characters, and at least 5 rows. Row 5 has every column for its sheet, once, and no others. Otherwise the file is rejected before any data row is read, naming the missing, unexpected or repeated columns.
 2. The Sales file has at least one data row.
 3. `Sale ID` isn't empty, and no two Sales rows share one.
 4. `Sale Date` is a date and `Sale Time` a time, as above, and the time exists in UK time (not in the hour skipped when the clocks go forward). A time in the repeated hour when the clocks go back is taken as the first one.
 5. `Order Status` is `COMPLETED` or `VOIDED`.
 6. Sales: `Net` and `Total` are money, `VAT` money or empty, `Quantity` a count or empty.
-7. Items: `Sale ID` is a sale in the Sales file. `Net` and `Total` are money, `VAT` money or empty, `Quantity` a count or empty, `VAT Rate` a decimal or empty.
+7. Items: `Sale ID` is a sale in the Sales file. `Net` and `Total` are money, `VAT` money or empty, `Quantity` a count or empty, `VAT Rate` a rate or empty.
 8. Every sale's `Sale Date` is within `--from` to `--to`. With `--trim`, sales outside are dropped and counted instead, with their lines, before any other rule is checked, so a long export can be imported a month at a time.
 
 Lines of voided or trimmed sales are dropped with their sale.
