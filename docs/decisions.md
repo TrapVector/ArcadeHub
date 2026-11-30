@@ -472,3 +472,21 @@ Format:
 - **Alternatives:** reading the xlsx (`openpyxl`, or a stdlib reader); ex-VAT for Beyonk at one assumed rate; keeping the 04:00 cut-off; guessing partial days from the data.
 - **Who:** Jeff (answers); Claude (recommendations, wording)
 - **Revisit if:** the APIs replace the exports (M2); Beyonk's bookings export (6b) shows a different link to transactions.
+
+## 2026-11-30 — Task 6: implementation choices
+- **Context:** Details task 6 leaves open (decide and log).
+- **Decision:**
+  - Transport: `hub import` sends one JSON body (Pydantic-checked) with each file gzipped, then base64, so the bytes arrive exactly as on disk and months of CSV stay far under Cloud Run's 32 MiB request limit. The server unzips with a 200 MB cap, so a small request can't unzip to gigabytes.
+  - Tokens: the auth middleware takes a token per path. `/import` accepts only `import-token`, every other path only `mcp-token`, and the two must differ. A refused request's body is never read.
+  - The server refuses to start without `ARCADEHUB_IMPORT_TOKEN` and an `ingest` URL in `ARCADEHUB_DB_URLS`, as it does for the other secrets.
+  - Checking: every problem in a file (both SumUp files together) is listed, by spreadsheet row number and column, in fixed wording that never quotes a cell. Pydantic's own messages quote the input, so they're never passed on. A header with unexpected columns says how many, not their names, in case the "header" is really a data row. Swapped SumUp files are named as such. A file with no rows is refused, so an empty export can't clear a range.
+  - Replacement (R5.8): by `sold_at` within 00:00 UK time on `--from` to midnight after `--to`, per source, under an advisory lock per source. Rows are upserted by source ID; a row whose values are the same isn't touched, so "unchanged" is exact. A sale's lines are deleted and rewritten on each import.
+  - Refunds (R5.7): a Beyonk refund gets its charge's business date from the same file, or else from a charge already stored.
+  - Calendar: an import inserts missing `dim_calendar` days only, never overwriting the bank-holiday flags the bank-holidays source writes.
+  - A file that can't be imported is logged in `sync_log` as a failed `import` run (`invalid_file`, with a count only), so `catalogue` shows it.
+  - Memory: measured on six months of synthetic till data (about 27,000 sales and 55,000 lines), parsing the whole file needs about 270 MB on top of the server, close to the service's 512 MiB. With `--trim`, rows outside the range are dropped before they're checked, so one month of the same files needs about 130 MB. `setup/local-setup.md` says to import a long export a month at a time. Rows keep only their non-empty cells.
+  - `.gitattributes` keeps fixture CSVs byte for byte, because Excel's CRLF line endings and byte-order mark are part of what's tested.
+  - The CLI reads `ARCADEHUB_URL` and `ARCADEHUB_IMPORT_TOKEN` from the environment or a `.env` in the current folder (the environment wins), and never prints the URL, which is a secret (spec §0).
+- **Alternatives:** multipart upload (needs `python-multipart`, only a transitive dependency); raising the service's memory to 1 GiB (a Google Cloud change: offered to Jeff instead); validating trimmed rows too.
+- **Who:** Claude (M1 task 6)
+- **Revisit if:** imports of a month still run out of memory; Beyonk or SumUp exports grow past the request limit even gzipped.

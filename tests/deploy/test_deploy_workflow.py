@@ -172,7 +172,8 @@ def test_service_has_the_agreed_flags() -> None:
     assert _flag(service, "--region") == "$REGION"
     assert _flag(service, "--service-account").startswith("arcadehub-service@")
     assert _flag(service, "--set-secrets") == (
-        "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_DB_URLS=db-urls:latest"
+        "ARCADEHUB_MCP_TOKEN=mcp-token:latest,ARCADEHUB_IMPORT_TOKEN=import-token:latest,"
+        "ARCADEHUB_DB_URLS=db-urls:latest"
     )
     assert _flag(service, "--min-instances") == "0"
     assert _flag(service, "--max-instances") == "2"

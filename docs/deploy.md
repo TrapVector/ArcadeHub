@@ -10,7 +10,7 @@ Written in M1 task 5 from Google's and Neon's docs as they read on 2026-11-29. D
 
 | Piece | What it is | Runs as |
 | :- | :- | :- |
-| `arcadehub` | Cloud Run service: the MCP server on `/mcp`, bearer token checked by the app. Scales to zero; at most 2 instances. | `arcadehub-service` (reads `mcp-token`, `db-urls`) |
+| `arcadehub` | Cloud Run service: the MCP server on `/mcp` and imports on `/import`, each with its own bearer token, checked by the app. Scales to zero; at most 2 instances. | `arcadehub-service` (reads `mcp-token`, `import-token`, `db-urls`) |
 | `arcadehub-migrate` | Cloud Run Job: `hub migrate`, run by every deploy before the service is updated. | `arcadehub-migrate` (reads `db-owner-url`) |
 | `arcadehub` (Artifact Registry) | Docker images, one per deployed commit; the 5 newest are kept. | — |
 | GitHub Actions `deploy` | Builds, pushes, migrates, deploys. Signs in by Workload Identity Federation: no keys. | `arcadehub-deploy` |
@@ -99,6 +99,12 @@ Each block reads or makes the value and pipes it straight into Secret Manager. N
 openssl rand -base64 32 | tr -d '\n' | gcloud secrets create mcp-token --data-file=-
 ```
 
+**`import-token`**: the token `hub import` sends to `/import` (spec §5.5), 32 random bytes. Separate from `mcp-token`: neither opens the other's path.
+
+```bash
+openssl rand -base64 32 | tr -d '\n' | gcloud secrets create import-token --data-file=-
+```
+
 **`db-owner-url`**: the owner's direct connection string from "Before you start". Paste it at the prompt (nothing appears), then press Enter. The script turns on certificate checks (`sslmode=verify-full`).
 
 ```bash
@@ -123,7 +129,7 @@ Each run sets new passwords. If `db-urls` already exists (a second run), use `gc
 **Who can read which secret:**
 
 ```bash
-for s in mcp-token db-urls; do
+for s in mcp-token import-token db-urls; do
   gcloud secrets add-iam-policy-binding "$s" --role=roles/secretmanager.secretAccessor \
     --member="serviceAccount:arcadehub-service@$PROJECT_ID.iam.gserviceaccount.com"
 done
@@ -132,7 +138,7 @@ gcloud secrets add-iam-policy-binding db-owner-url --role=roles/secretmanager.se
 ```
 
 *Check:*
-- `gcloud secrets list --format='value(name)'` lists `db-owner-url`, `db-urls`, `mcp-token`.
+- `gcloud secrets list --format='value(name)'` lists `db-owner-url`, `db-urls`, `import-token`, `mcp-token`.
 - The `logins` run printed `Logins ready: arcadehub_mcp, arcadehub_context_login, arcadehub_ingest_login.` It prints that only after checking each login is in its own group only.
 - For each secret, `gcloud secrets get-iam-policy <name> --format='value(bindings.members)'` shows only the account above.
 
@@ -207,6 +213,33 @@ claude.ai → Settings → Connectors → **Add custom connector**:
 
 *Check:* in a new chat, "Call the ArcadeHub catalogue tool" returns its three sections (views, sources, caveats).
 
+## 11. Imports (added in M1 task 6)
+
+If steps 1–10 ran before task 6, add the import token now, **before task 6's pull request merges**: the service won't deploy without it. Paste step 1 first.
+
+```bash
+openssl rand -base64 32 | tr -d '\n' | gcloud secrets create import-token --data-file=-
+gcloud secrets add-iam-policy-binding import-token --role=roles/secretmanager.secretAccessor \
+  --member="serviceAccount:arcadehub-service@$PROJECT_ID.iam.gserviceaccount.com"
+```
+
+*Check:* `gcloud secrets get-iam-policy import-token --format='value(bindings.members)'` shows only `arcadehub-service`.
+
+After the merge deploys, put the two values `hub import` needs into the `.env` on your machine (`setup/local-setup.md`). Each command prints one value: copy it straight into `.env`, nowhere else.
+
+```bash
+echo "$(gcloud run services describe arcadehub --region="$REGION" --format='value(status.url)')"
+gcloud secrets versions access latest --secret=import-token; echo
+```
+
+*Check:* both print `401`, and from your machine `hub import` works (`setup/local-setup.md`):
+
+```bash
+SERVICE_URL="$(gcloud run services describe arcadehub --region="$REGION" --format='value(status.url)')"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$SERVICE_URL/import"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "Authorization: Bearer $(gcloud secrets versions access latest --secret=mcp-token)" "$SERVICE_URL/import"
+```
+
 ## Changing the token
 
 ```bash
@@ -215,6 +248,8 @@ gcloud run services update arcadehub --region="$REGION" --update-labels=token-ro
 ```
 
 The service reads secrets when an instance starts, so the second command starts new instances. Then update the connector's header (remove and re-add the connector if the dialog doesn't allow editing). Disable the old version: `gcloud secrets versions disable <old-version> --secret=mcp-token`.
+
+The import token changes the same way, with `import-token` in place of `mcp-token`; then update `.env` (and the cloud environment's credential, if sessions import) instead of the connector.
 
 ## Cost
 

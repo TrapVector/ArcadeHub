@@ -24,10 +24,12 @@ def test_github_secrets_named_in_the_doc_are_the_ones_the_workflow_reads() -> No
 
 def test_secret_manager_secrets_the_workflow_mounts_are_created_and_granted() -> None:
     mounted = set(re.findall(r"=([a-z-]+):latest", WORKFLOW))
-    assert mounted == {"db-owner-url", "mcp-token", "db-urls"}
+    assert mounted == {"db-owner-url", "mcp-token", "import-token", "db-urls"}
     for secret in mounted:
         assert f"gcloud secrets create {secret} " in DOC, secret
-    assert "for s in mcp-token db-urls; do" in DOC
+    assert "for s in mcp-token import-token db-urls; do" in DOC
+    # Step 11 adds it for a project set up before task 6.
+    assert "gcloud secrets add-iam-policy-binding import-token " in DOC
     assert "add-iam-policy-binding db-owner-url" in DOC
 
 
@@ -81,7 +83,8 @@ def test_no_secret_is_shown_by_the_setup_commands() -> None:
     # for the connector reads one out, on purpose.
     reads = re.findall(r"gcloud secrets versions access latest --secret=([\w-]+)", DOC)
     assert reads.count("db-owner-url") == 1  # into ARCADEHUB_DATABASE_URL, not shown
-    assert reads.count("mcp-token") == 1  # pasted into the connector's header
+    assert reads.count("mcp-token") == 2  # the connector's header; step 11's 401 check
+    assert reads.count("import-token") == 1  # copied into .env on Jeff's machine
     assert 'export ARCADEHUB_DATABASE_URL="$(gcloud secrets versions access' in DOC
     assert "read -rs" in DOC
 
