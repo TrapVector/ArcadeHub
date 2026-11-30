@@ -69,6 +69,7 @@ def write_import(conn: psycopg.Connection, parsed: ParsedImport, *, now: datetim
     ids = [t.transaction_id for t in takings]
     removed = _remove_missing(conn, source, rng, ids)
     new, replaced = _upsert(conn, source, takings, run_id, takings_raw)
+    _date_earlier_refunds(conn, source, [t.transaction_id for t in takings if t.kind == "sale"])
     lines = _replace_lines(conn, parsed, run_id, lines_raw) if source == "sumup" else None
 
     result = ImportResult(
@@ -164,6 +165,22 @@ def _with_original_dates(
         else t
         for t in takings
     ]
+
+
+def _date_earlier_refunds(conn: psycopg.Connection, source: str, sales: list[str]) -> None:
+    """R5.7: refunds stored before their sale was imported get the sale's date now.
+
+    So a long export imported a month at a time ends the same whatever the order.
+    """
+    conn.execute(
+        "UPDATE fact_takings r SET original_business_date = s.business_date"
+        " FROM fact_takings s"
+        " WHERE r.source = %s AND s.source = r.source AND r.kind = 'refund'"
+        " AND r.original_business_date IS NULL"
+        " AND s.transaction_id = r.extra_json->>'source_transaction_id'"
+        " AND s.transaction_id = ANY(%s)",
+        (source, sales),
+    )
 
 
 def _remove_missing(

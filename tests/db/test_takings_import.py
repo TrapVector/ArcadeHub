@@ -268,3 +268,17 @@ def test_bookings_have_no_net_and_the_till_has_no_fees(db: psycopg.Connection, s
         (source,),
     ).fetchone()
     assert nulls == ((True, False) if source == "beyonk" else (False, True))
+
+
+def test_r5_7_a_refund_imported_before_its_sale_gets_the_date_when_the_sale_arrives(
+    db: psycopg.Connection,
+) -> None:
+    as_ingest(db)
+    import_beyonk(db)  # November first: re_SYNTH0004 refunds a charge not stored yet
+    earlier = edit(BEYONK, 1, 2, "transaction_id", "ch_SYNTH0099")
+    earlier = edit(earlier, 1, 2, "created_utc", "2026-10-30T12:00:00Z")
+    import_beyonk(db, earlier, ImportRange(date(2026, 10, 30), date(2026, 10, 30), trim=True))
+    row = db.execute(
+        "SELECT original_business_date FROM fact_takings WHERE transaction_id = 're_SYNTH0004'"
+    ).fetchone()
+    assert row == (date(2026, 10, 30),)

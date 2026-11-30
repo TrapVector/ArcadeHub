@@ -35,7 +35,7 @@ The first line is the header. Every column below must be there, once, in any ord
 | `created_utc` | `YYYY-MM-DDTHH:MM:SSZ` (fractional seconds allowed) | yes | When it was paid or refunded, UTC. | `sold_at`; its UK date is `business_date` |
 | `created_local` | text | no | The same time in local time. | not stored: `created_utc` is used |
 | `transaction_id` | text | yes | Beyonk's ID for the row, unique in the file. | `transaction_id` |
-| `source_transaction_id` | text | for a refund | The charge a refund pays back. | `extra_json`; the charge's `business_date` becomes the refund's `original_business_date` when the charge has been imported |
+| `source_transaction_id` | text | for a refund | The charge a refund pays back. | `extra_json`; the charge's `business_date` becomes the refund's `original_business_date`, whether the charge is imported before the refund, with it, or after it |
 | `customer_name` | text | no | **Personal.** | dropped before anything is stored |
 | `customer_email` | text | no | **Personal.** | dropped before anything is stored |
 | `currency` | `gbp`, any case | yes | Anything else fails the import (spec R3.3). | not stored |
