@@ -441,3 +441,10 @@ Format:
 - **Alternatives:** a single database URL for both roles (the read tools would then run as a role that can write); an enum for `period` (FastMCP's own error text); checking the 3-year rule as 1,096 days.
 - **Who:** Claude (M1 task 4)
 - **Revisit if:** a second site arrives (the tools then need a unit); the school-period table grows past a few hundred entries (the supersede report reads all of them).
+
+## 2026-11-30 — Task 5 done: first deploy and connector
+- **Context:** Task 5's "Done when", after [PR #9](https://github.com/TrapVector/ArcadeHub/pull/9) merged.
+- **Decision:** Recorded as met. Jeff ran `docs/deploy.md` steps 1–10. The merge deployed by itself (build, `arcadehub-migrate`, `arcadehub`, all green; the public run log held no service URL or project number). Requests without the right token get 401, and `catalogue` answered in a new claude.ai chat. `docs/before-you-start.md`'s "before task 5" items are ticked. Still open: reflection F4, whether a later deploy by the Cloud Run Developer account keeps the invoker check off; the next merge to `main` tests it.
+- **Alternatives:** —
+- **Who:** Jeff (setup and checks); Claude (record)
+- **Revisit if:** the next deploy fails at "Deploy the service" (F4).
