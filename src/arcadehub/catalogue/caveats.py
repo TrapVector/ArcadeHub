@@ -7,6 +7,8 @@ worked out from the data by the functions at the end.
 from dataclasses import dataclass
 from datetime import date
 
+from arcadehub.catalogue.views import VIEWS
+
 ALL = "all"
 BUSINESS_TIME_ZONE = "Europe/London"
 
@@ -67,15 +69,17 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
 )
 
 
-def takings_coverage(source: str, covered_to: date | None) -> Caveat:
-    """R5.10: how far an import source's takings reach."""
+def takings_coverage(source: str, covered_to: date | None) -> list[Caveat]:
+    """R5.10: how far an import source's takings reach, on every view holding them."""
     if covered_to is None:
-        return Caveat("v_takings", f"{source} has no imports yet.")
-    return Caveat(
-        "v_takings",
-        f"{source} takings cover business dates up to {covered_to.isoformat()}. "
-        "Later dates aren't in yet; they aren't zero.",
-    )
+        text = f"{source} has no imports yet."
+    else:
+        text = (
+            f"{source} takings cover business dates up to {covered_to.isoformat()}. "
+            "Later dates aren't in yet; they aren't zero."
+        )
+    views = [v.name for v in VIEWS if source in v.sources and v.name.startswith("v_takings")]
+    return [Caveat(view, text) for view in views]
 
 
 def account_time_zone(source: str, account_id: str, time_zone: str | None) -> Caveat | None:

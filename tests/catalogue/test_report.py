@@ -119,6 +119,11 @@ def test_caveats_section_has_the_fixed_caveats_then_the_data_driven_ones() -> No
             "sumup takings cover business dates up to 2026-11-23. "
             "Later dates aren't in yet; they aren't zero.",
         ],
+        [
+            "v_takings_items",
+            "sumup takings cover business dates up to 2026-11-23. "
+            "Later dates aren't in yet; they aren't zero.",
+        ],
         ["v_takings", "beyonk has no imports yet."],
         [
             "all",
@@ -197,3 +202,9 @@ def test_r3_4_takings_items_carry_their_own_caveat_and_only_the_till_is_fresh() 
     fresh, caveats = query_context({"v_takings_items"}, STATUSES, ZONES)
     assert [f.source for f in fresh] == ["sumup"]
     assert "Only till sales have lines so far; bookings have none yet." in caveats
+
+
+def test_r5_10_takings_items_carry_the_till_coverage_caveat() -> None:
+    _, caveats = query_context({"v_takings_items"}, STATUSES, ZONES)
+    assert any(c.startswith("sumup takings cover business dates up to") for c in caveats)
+    assert not any(c.startswith("beyonk") for c in caveats)

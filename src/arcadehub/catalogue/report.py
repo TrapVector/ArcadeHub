@@ -24,7 +24,9 @@ NEVER = "never"
 def all_caveats(statuses: Iterable[SourceStatus], zones: Iterable[AccountZone]) -> list[Caveat]:
     """The fixed caveats, then those worked out from the data (R2.2, R5.10)."""
     caveats = list(FIXED_CAVEATS)
-    caveats += [takings_coverage(s.source, s.coverage_to) for s in statuses if s.kind == "import"]
+    for s in statuses:
+        if s.kind == "import":
+            caveats += takings_coverage(s.source, s.coverage_to)
     for zone in zones:
         caveat = account_time_zone(zone.source, zone.account_id, zone.time_zone)
         if caveat is not None:
