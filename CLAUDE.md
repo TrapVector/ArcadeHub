@@ -100,6 +100,7 @@ DECIDE AND LOG (in `docs/decisions.md`, then continue) for:
 
 Never: merge to `main`, force-push, rewrite history on `main`, edit a contract doc without approval, disable or skip a test to make the build pass, change CI configuration without asking (creating it in task 1 is fine), create accounts on any external service, ask for secret values in chat (say where they go and that Jeff enters them), put secrets in the repo. Also never:
 - put real data anywhere public: no real figures, exports, API responses, account IDs, Page or ad-account names, or the connector URL in the repo, issues, PRs, commit messages, review comments or CI logs (spec §0);
+- publish the business's own mistakes or compliance slips that data work turns up (for example a till product set up at the wrong VAT rate). Tell Jeff in the session and record the finding generally (Jeff, 2026-11-30);
 - open, read, print or summarize a real export file: pass it to `hub import` as it is, and never commit one (spec R5.9);
 - print or log an API response body, outside tests on synthetic fixtures;
 - run ingest or import in GitHub Actions (its logs are public);
