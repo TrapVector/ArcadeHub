@@ -140,7 +140,7 @@ def test_r1_5_the_raw_payload_is_kept_even_when_normalizing_fails(
         (KeyError(SECRET_LOOKING), "unexpected",
          "Unexpected error (KeyError). Details are in Cloud Logging."),
         (psycopg.errors.CheckViolation(SECRET_LOOKING), "database_error",
-         "The database rejected the write; nothing from this run was kept."),
+         "The database rejected the write; no facts from this run were kept."),
     ],
 )  # fmt: skip
 def test_r1_6_r9_2_an_unexpected_error_is_logged_without_its_message(

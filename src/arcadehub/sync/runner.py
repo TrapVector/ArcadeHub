@@ -28,7 +28,7 @@ from arcadehub.sync.source import RunResult, Source, SyncContext, SyncError
 
 UNIT_ID = "hemel"
 FORCED_SUMMARY = "Forced failure for testing (`--force-failure`)."
-DATABASE_SUMMARY = "The database rejected the write; nothing from this run was kept."
+DATABASE_SUMMARY = "The database rejected the write; no facts from this run were kept."
 START_SUMMARY = "Couldn't record the run in sync_log; nothing was fetched."
 
 type RunKind = Literal["incremental", "backfill", "rebuild"]
