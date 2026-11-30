@@ -55,6 +55,7 @@ make check                   # lint + types + test + e2e + secrets: the definiti
 - Contract tests use synthetic fixtures in `tests/fixtures/`, shaped like real responses, never recorded from them.
 - Any way a mistake can be made to fail `make check` is used: a test, a lint rule, a type, a validator. Review is the last line, not the plan.
 - Before using a fast-moving API (FastMCP, Meta Graph and Marketing API, Google Ads), read its current docs for the version in use. Don't rely on memory. If the docs host is unreachable, say so and stop.
+- Setup steps Jeff runs (`docs/deploy.md`, Cloud Shell, consoles) allow for propagation delays: a newly created service account, IAM binding or enabled API can take a minute or two before it can be used. Never create something and use it in the same command block. End the block, say to wait, and say which next command is safe to re-run if it fails with "does not exist" or a permission error (never the create command). `tests/deploy/test_deploy_doc.py` enforces this for service accounts and APIs.
 
 ## How each session works
 
