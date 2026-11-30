@@ -448,3 +448,10 @@ Format:
 - **Alternatives:** —
 - **Who:** Jeff (setup and checks); Claude (record)
 - **Revisit if:** the next deploy fails at "Deploy the service" (F4).
+
+## 2026-11-30 — Task 5: reflection F4 resolved
+- **Context:** Reflection F4 on [PR #9](https://github.com/TrapVector/ArcadeHub/pull/9): would a deploy by the Cloud Run Developer account keep the service's invoker IAM check off, or be refused?
+- **Decision:** Resolved. The deploy after [PR #10](https://github.com/TrapVector/ArcadeHub/pull/10) merged, the first since Jeff turned the check off (`docs/deploy.md` step 9), was green at every step. The deploy account keeps Cloud Run Developer; nothing changes.
+- **Alternatives:** Cloud Run Admin for the deploy account; an `allUsers` invoker binding.
+- **Who:** Claude (from the deploy run)
+- **Revisit if:** a later deploy fails at "Deploy the service".
