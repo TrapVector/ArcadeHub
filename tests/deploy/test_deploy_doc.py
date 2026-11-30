@@ -92,3 +92,9 @@ def test_step_1_sets_every_variable_later_steps_use() -> None:
     for name in ("PROJECT_ID", "PROJECT_NUMBER", "REGION", "DEPLOY_SA"):
         assert f"\n{name}=" in step1, name
         assert f"${name}" in DOC.split("## 2.", 1)[1] or f'"${{{name}}}"' in DOC, name
+
+
+def test_the_clone_takes_a_branch_so_steps_can_run_before_a_merge() -> None:
+    # A shallow clone tracks one branch only; naming it avoids a fetch-and-checkout dance.
+    assert 'git clone --depth 1 --branch "$BRANCH" ' in DOC
+    assert "\nBRANCH=main " in DOC

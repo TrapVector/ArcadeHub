@@ -102,7 +102,8 @@ openssl rand -base64 32 | tr -d '\n' | gcloud secrets create mcp-token --data-fi
 **`db-owner-url`**: the owner's direct connection string from "Before you start". Paste it at the prompt (nothing appears), then press Enter. The script turns on certificate checks (`sslmode=verify-full`).
 
 ```bash
-git clone --depth 1 https://github.com/TrapVector/ArcadeHub.git ~/ArcadeHub 2>/dev/null || git -C ~/ArcadeHub pull
+BRANCH=main   # a pull request's branch instead, to run these steps before it merges
+rm -rf ~/ArcadeHub && git clone --depth 1 --branch "$BRANCH" https://github.com/TrapVector/ArcadeHub.git ~/ArcadeHub
 read -rs -p "Neon owner connection string: " NEON_OWNER; echo
 printf '%s' "$NEON_OWNER" | python3 ~/ArcadeHub/scripts/neon_logins.py owner-url \
   | gcloud secrets create db-owner-url --data-file=-
