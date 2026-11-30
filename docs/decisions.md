@@ -522,3 +522,11 @@ Format:
 - **Alternatives:** multipart upload (needs `python-multipart`, only a transitive dependency); raising the service's memory to 1 GiB (a Google Cloud change: offered to Jeff instead); validating trimmed rows too.
 - **Who:** Claude (M1 task 6)
 - **Revisit if:** imports of a month still run out of memory; Beyonk or SumUp exports grow past the request limit even gzipped.
+## 2026-11-30 — Task 7 done; setup steps allow for propagation delays
+- **Context:** Task 7's "Done when", after [PR #12](https://github.com/TrapVector/ArcadeHub/pull/12) merged. During `docs/deploy.md` step 13, the `arcadehub-sync` job binding failed with "Service account … does not exist" straight after the account was created. Re-running it a minute later worked.
+- **Decision:**
+  - Task 7 is recorded as met. Jeff ran steps 11–15: the sync job runs, the daily scheduler exists, the forced failure opened a sanitized issue, a repeat commented, recovery commented, and the alert email arrived. That confirms the alert's `result="failed"` filter, which Google's docs don't document.
+  - New rule in `CLAUDE.md` (Jeff): setup steps allow for propagation delays. A block that creates a service account or enables an API holds only creates; the doc then says to wait, and which next command is safe to re-run. `docs/deploy.md` steps 4, 11, 13 and 14 are split that way, and `tests/deploy/test_deploy_doc.py` fails if a block creates and uses in one go, or if no wait note follows.
+- **Alternatives:** a `sleep` inside the blocks (hides the reason, still races); a retry loop in each command (harder to read in Cloud Shell).
+- **Who:** Jeff (rule, checks); Claude (doc, test, record)
+- **Revisit if:** a step fails on a delay the test doesn't cover (for example a new secret or a Workload Identity provider).

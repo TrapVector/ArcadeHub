@@ -137,3 +137,46 @@ def test_the_clone_takes_a_branch_so_steps_can_run_before_a_merge() -> None:
     # A shallow clone tracks one branch only; naming it avoids a fetch-and-checkout dance.
     assert 'git clone --depth 1 --branch "$BRANCH" ' in DOC
     assert "\nBRANCH=main " in DOC
+
+
+def _bash_blocks(text: str) -> list[str]:
+    return re.findall(r"```bash\n(.*?)```", text, re.S)
+
+
+def _gcloud_commands(block: str) -> list[str]:
+    joined = re.sub(r"\\\n\s*", " ", block)
+    return [line.strip() for line in joined.splitlines() if line.strip().startswith("gcloud ")]
+
+
+CREATES = ("gcloud iam service-accounts create", "gcloud services enable")
+
+
+def test_a_new_account_or_api_is_never_used_in_the_same_block() -> None:
+    # CLAUDE.md: Google can take a minute or two before a new service account or API
+    # can be used (deploy step 13 failed that way on 2026-11-30). A block that creates
+    # one holds only creates, so Jeff is told to wait before the commands that use it.
+    creating = [b for b in _bash_blocks(DOC) if any(c in b for c in CREATES)]
+    assert creating
+    for block in creating:
+        for command in _gcloud_commands(block):
+            assert command.startswith(CREATES), command
+
+
+def test_the_block_after_a_create_is_preceded_by_a_wait() -> None:
+    parts = re.split(r"```bash\n.*?```", DOC, flags=re.S)
+    blocks = _bash_blocks(DOC)
+    for i, block in enumerate(blocks[:-1]):
+        if any(c in block for c in CREATES) and i + 1 < len(parts) - 1:
+            between = parts[i + 1]
+            if "\n## " in between:
+                continue  # the next block is in a later step
+            assert "Wait a minute or two" in between, block
+
+
+def test_the_creating_block_rule_fails_on_a_chained_create_and_use() -> None:
+    bad = (
+        "```bash\ngcloud iam service-accounts create x\n"
+        "gcloud run jobs add-iam-policy-binding j --member=serviceAccount:x\n```"
+    )
+    (block,) = _bash_blocks(bad)
+    assert not all(c.startswith(CREATES) for c in _gcloud_commands(block))
