@@ -84,7 +84,8 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 **Depends on:** 6. **Touches:** `docs/beyonk-bookings-export-format.md` (new), `migrations/0003_*.sql` or later if needed, `src/arcadehub/sources/beyonk_csv/`, `docs/schema.md`, `tests/`.
 - Beyonk's transactions export (task 6) has no session date, no cancelled bookings and no line items (spec O18). Its bookings export, arranged by sale date, has them, matched to transactions by booking reference.
 - A contract doc for that export (DRAFT, then v1), synthetic fixtures, and `hub import beyonk-bookings`: fills `session_at` and `session_date` (R5.3), records cancellations, and adds Beyonk line items to `fact_takings_item`. Removes the "no session dates yet" caveat.
-- **Ask first:** the export's column headers (names only); how a booking reference appears in the transactions export (it may need `description` or another column); how cancellations show.
+- Till party payments (spec O19, agreed 2026-11-30 in task 6a): show the till's `item_note_mentions_party` flag and SumUp's `Booking Provider` and `Booking Reference` in the views (`docs/schema.md`), and keep bookings paid at the till (no Beyonk charge) so they can be matched to till payments by session date and reference.
+- **Ask first:** the export's column headers (names only); how cancellations show; how a booking paid at the till shows (no charge, a zero amount, a payment status); the view names and definitions for the till party flags (a contract change). Found in 6a: in the transactions export, the booking reference is the bracketed code at the end of `description`.
 - **Done when:** the contract doc is approved as v1; "by session date" answers work on synthetic data; re-importing leaves row counts unchanged; Jeff's first real bookings import runs and `catalogue` shows its coverage.
 
 ### 7. Scheduled sync and failure reporting *(parallel ok, alongside 6)*
