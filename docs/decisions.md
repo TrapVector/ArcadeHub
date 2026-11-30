@@ -448,3 +448,20 @@ Format:
 - **Alternatives:** —
 - **Who:** Jeff (setup and checks); Claude (record)
 - **Revisit if:** the next deploy fails at "Deploy the service" (F4).
+
+## 2026-11-30 — Task 7: Jeff's answers on sync, failure issues and Google Cloud
+- **Context:** Task 7's Ask first (issue wording, the `sync-failure` label, the GitHub token), plus the wording, Google Cloud, CI and calendar choices the task raises. Jeff agreed the drafts and recommendations in the session, with the changes below.
+- **Decision:**
+  - **Issues (R10.1, R10.2):** title `Sync failure: <source>, <error_type>`. The body lists source, error type, business dates, run and time, says the error summary is in `sync_log`, and ends with a hidden marker (`<!-- arcadehub-sync-failure source=… error_type=… -->`) that the job uses to find its own open issue. A repeat failure comments `failed again` with the run, time and dates; the next success comments `recovered` once per issue. The job's posts start `🤖 ArcadeHub sync job:`, not `🤖 Claude:`, because Claude didn't write them.
+  - **Error types and summaries** (`catalogue` shows them): `fetch_failed` (names the HTTP status or a timeout, never the body), `bad_format` (names the problem, not the data), `database_error`, `forced_failure`, `unexpected` (names only the exception's type).
+  - **Label:** `sync-failure`, color `B60205`, "A scheduled sync run failed. Opened by the sync job; holds no data."
+  - **Token:** fine-grained, this repo only, Issues read and write; Secret Manager name `github-issues-token`. Jeff creates it.
+  - **Google Cloud:** enable Cloud Scheduler and Cloud Monitoring; service accounts `arcadehub-sync` (reads `db-urls` and `github-issues-token`) and `arcadehub-scheduler` (`roles/run.invoker` on the `arcadehub-sync` job only); the job runs one task per scheduled source with no retries (the next day re-pulls); one scheduler job, `arcadehub-sync-daily`, at 05:00 Europe/London; an email alert on failed executions of `arcadehub-sync`. Alerting is free until 1 Sep 2027, then $0.35 a month per metric reference (pricing page read 2026-11-30); Scheduler's 3 free jobs per billing account cover it.
+  - **Stories scheduler:** deferred to task 9 (the plan is updated).
+  - **Deploy workflow:** each merge also deploys the `arcadehub-sync` job with the new image, without running it.
+  - **Forced failure:** a `--force-failure` flag on `hub sync`, not a test source in `dim_source`.
+  - **Calendar range:** the arcade opened in 2026, so no fact is older than GOV.UK's list. The calendar runs from 1 January of GOV.UK's first listed year to 31 December of its last.
+  - **CLI output:** as drafted in the session (samples in the PR).
+- **Alternatives:** `🤖 Claude:` on the job's posts; a test source with its own `dim_source` row; retries on the job; the stories scheduler now, paused.
+- **Who:** Jeff (answers); Claude (drafts)
+- **Revisit if:** issues get noisy; Google's alerting prices change before September 2027.

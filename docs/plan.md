@@ -83,9 +83,9 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 **Depends on:** 5. **Touches:** `src/arcadehub/sync/`, `src/arcadehub/sources/bank_holidays/`, `src/arcadehub/adapters/github_issues.py`, `migrations/0003_*.sql` if needed, `docs/deploy.md`, `tests/`.
 - The source interface (`backfill`, `incremental`, R1.3), the sync runner (`hub sync`, `hub backfill` with date chunks, `hub rebuild`), raw payload storage (R1.5), trailing-window re-pulls (R1.2), idempotent writes (R1.1), and `sync_log` (R1.6).
 - The GOV.UK bank-holidays source as the first real source (no credentials), feeding `dim_calendar`.
-- One Cloud Run Job with one task per source, two Cloud Scheduler jobs (daily 05:00 Europe/London; 4-hourly for stories, unused until task 9). Commands in `docs/deploy.md`.
+- One Cloud Run Job with one task per source, and the daily Cloud Scheduler job (05:00 Europe/London). Commands in `docs/deploy.md`. Agreed 2026-11-30: the 4-hourly stories scheduler moves to task 9, when it has something to run.
 - Failure reporting (spec §4.10, R10.1–R10.3): sanitized `sync-failure` issues through a fine-grained token, deduped per source and error type, "recovered" comments; a Cloud Monitoring email alert on failed runs (steps in `docs/deploy.md`). A test feeds a failure carrying synthetic payload data and proves the issue text contains none of it.
-- **Ask first:** the wording of the issue template; the `sync-failure` label; confirm the GitHub token secret exists.
+- **Ask first:** the wording of the issue template; the `sync-failure` label; confirm the GitHub token secret exists. Answered 2026-11-30 (`docs/decisions.md`).
 - **Done when:** the daily job runs in production and `catalogue` shows bank-holiday coverage; a forced failure (a test source behind a flag) opens one sanitized issue, a repeat adds a comment, recovery comments, and the email arrives; re-running a day leaves its row count unchanged.
 
 ### 8. Meta organic: Page and Instagram account insights
@@ -101,6 +101,7 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 **Depends on:** 8. **Touches:** `src/arcadehub/sources/meta_content/`, `src/arcadehub/server/webhooks/meta.py`, `migrations/0005_*.sql` if needed, `tests/`.
 - Posts and reels for the Page and Instagram into `dim_content` and `fact_content`, with daily snapshots for 28 days after publishing (R4.5). Captions stored as untrusted text.
 - Stories (R4.6): read Meta's current docs on story insights and the `story_insights` webhook first. Webhook endpoint with signature verification (R7.1) and idempotent writes; the 4-hourly poll of live stories as a backup; webhook numbers win; poll-only stories marked.
+- The second Cloud Scheduler job, every 4 hours, for the stories poll (moved here from task 7, 2026-11-30), with its steps in `docs/deploy.md`.
 - **Ask first:** confirm the webhook can be configured in the Meta app (Jeff does it, with the callback URL and verify token the session gives).
 - **Done when:** a real story is captured by the webhook and appears in `fact_content_snapshot`; a synthetic replayed webhook doesn't duplicate; a post's first-week snapshots are visible through `query`; tests cover R4.5–R4.7.
 
