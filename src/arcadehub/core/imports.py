@@ -395,3 +395,57 @@ class ParsedImport:
     raw: list[RawFile] = field(default_factory=list)
     skipped_voided: int = 0
     trimmed: int = 0
+
+
+# --- what an import did ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    """Counts only, never figures (spec R5.2, R5.8): what `hub import` prints."""
+
+    source: str
+    date_from: date
+    date_to: date
+    new: int
+    unchanged: int
+    replaced: int
+    removed: int
+    skipped_voided: int = 0
+    trimmed: int = 0
+    lines: int | None = None  # till lines written; None for a source without lines
+
+    @property
+    def days(self) -> int:
+        return (self.date_to - self.date_from).days + 1
+
+
+def _n(count: int) -> str:
+    return f"{count:,}"
+
+
+def summary_lines(result: ImportResult) -> list[str]:
+    """The text `hub import` prints after an import (wording agreed in the task 6 PR)."""
+    day_word = "day" if result.days == 1 else "days"
+    out = [
+        f"Imported {result.source}: {result.date_from.isoformat()} to "
+        f"{result.date_to.isoformat()} ({_n(result.days)} {day_word}).",
+        f"Rows: {_n(result.new)} new, {_n(result.unchanged)} unchanged, "
+        f"{_n(result.replaced)} replaced, {_n(result.removed)} removed (no longer in the file).",
+    ]
+    if result.skipped_voided:
+        out.append(f"Skipped: {_n(result.skipped_voided)} voided sales.")
+    if result.trimmed:
+        out.append(f"Trimmed: {_n(result.trimmed)} rows outside the dates.")
+    if result.lines is not None:
+        out.append(f"Line items: {_n(result.lines)}.")
+    return out
+
+
+def failure_lines(lines: Sequence[str], total: int) -> list[str]:
+    """The text `hub import` prints when a file can't be imported (spec R5.4).
+
+    `lines` are problem_lines' output; `total` is how many problems there were.
+    """
+    head = "1 problem" if total == 1 else f"{_n(total)} problems"
+    return [f"Nothing imported: {head}.", *lines]

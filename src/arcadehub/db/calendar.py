@@ -43,3 +43,36 @@ def write_calendar(conn: psycopg.Connection, rows: Sequence[CalendarRow]) -> Non
                 for r in rows
             ],
         )
+
+
+_INSERT_MISSING = """
+INSERT INTO dim_calendar (
+    unit_id, date, dow, dow_name, week_start, month_start, is_bank_holiday, bank_holiday_name
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (unit_id, date) DO NOTHING
+"""
+
+
+def ensure_calendar(conn: psycopg.Connection, rows: Sequence[CalendarRow]) -> None:
+    """Insert the rows whose dates are missing; leave existing rows as they are.
+
+    For imports: facts need a calendar row (R6.2), but an import knows no bank holidays,
+    so it must never overwrite the flags the bank-holidays source wrote.
+    """
+    with conn.cursor() as cur:
+        cur.executemany(
+            _INSERT_MISSING,
+            [
+                (
+                    r.unit_id,
+                    r.date,
+                    r.dow,
+                    r.dow_name,
+                    r.week_start,
+                    r.month_start,
+                    r.is_bank_holiday,
+                    r.bank_holiday_name,
+                )
+                for r in rows
+            ],
+        )
