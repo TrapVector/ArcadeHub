@@ -75,7 +75,7 @@ The first line is the header. Every column in the table must be there, once, in 
 
 **Count** is a whole number, zero or more.
 
-**Add-on list** is `Name: count`, separated by `, `, for example `Hot Dog: 2, Slush, Large: 1`. A name may hold commas; it ends at the last `: ` before its count. Each count is a whole number, zero or more.
+**Add-on list** is `Name: count`, separated by `, `, for example `Hot Dog: 2, Slush, Large: 1`. A name may hold commas: it ends at the first `: ` that is followed by a count and then `, ` or the end of the cell. Each count is a whole number, zero or more.
 
 **Lines.** A booking's `fact_booking_item` rows are its ticket types above zero, in the header's order, then its add-ons, in the list's order, numbered 1, 2, … in that order. Neither has a price in the export, so lines have a quantity and no amount.
 
@@ -85,14 +85,14 @@ The first line is the header. Every column in the table must be there, once, in 
 
 The import reads the whole file first. Any problem means nothing is imported, and the error lists each problem's row (the spreadsheet row number: the header is row 1) and column, never a value (spec R5.4). Each rule has a passing and a failing test in `tests/sources/test_beyonk_bookings_parse.py`.
 
-1. The file is UTF-8 text (a byte-order mark is allowed) with no NUL characters. Its header has every column in the table, once, and no column twice. Otherwise it's rejected before any row is read, naming the missing or repeated columns.
+1. The file is UTF-8 text (a byte-order mark is allowed) with no NUL characters. Its header has every column in the table, once, and no column twice. Otherwise it's rejected before any row is read, naming the missing or repeated columns from the table, and counting other repeated columns without naming them.
 2. The file has at least one row.
 3. `booking_id` isn't empty, and no two rows share one.
 4. `when` is a UK time that exists, as above. `start` and `finish` are too, or are empty.
 5. `date` is a date like `2026-11-22`.
 6. `currency` is `gbp`, in any case (spec R3.3).
 7. The money columns are money or empty.
-8. `ticket_count`, `attendee_count`, `recorded_attendees` and every ticket-type column are counts or empty.
+8. `ticket_count`, `attendee_count`, `recorded_attendees` and every ticket-type column are counts or empty. A value in a column with no name fails too.
 9. `cancelled` is `yes` or `no`, in any case.
 10. `addons` is an add-on list or empty.
 11. Every row's sale date (`when`'s UK date) is within `--from` to `--to`. With `--trim`, rows outside are dropped and counted instead, before any other rule is checked, so a long export can be imported a month at a time.

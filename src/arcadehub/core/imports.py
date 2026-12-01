@@ -76,6 +76,7 @@ _UTC_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z")
 _ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _UK_DATE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 _CLOCK_TIME = re.compile(r"(\d{2}):(\d{2})(?::(\d{2}))?")
+_UK_LOCAL_TIME = re.compile(r"(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?")
 
 
 def _bad(reason: str) -> PydanticCustomError:
@@ -167,6 +168,46 @@ def _clock_time(value: Any) -> time:
         raise _bad("not a real time") from None
 
 
+def read_count(value: Any) -> int | None:
+    """A whole number, zero or more, or None when empty."""
+    count = _optional_count(value)
+    if count is not None and count < 0:
+        raise _bad("is negative")
+    return count
+
+
+def _uk_wall_clock(value: Any) -> tuple[date, time]:
+    text = _required(value)
+    m = _UK_LOCAL_TIME.fullmatch(text)
+    if not m:
+        raise _bad("not a UK time like 2026-11-21 14:19")
+    try:
+        return (
+            date(int(m[1]), int(m[2]), int(m[3])),
+            time(int(m[4]), int(m[5]), int(m[6] or 0)),
+        )
+    except ValueError:
+        raise _bad("not a real date and time") from None
+
+
+def read_uk_local_day(value: Any) -> date:
+    """The date of a UK wall-clock time like 2026-11-21 14:19: its UK date."""
+    return _uk_wall_clock(value)[0]
+
+
+def read_uk_local_time(value: Any) -> datetime:
+    """A UK wall-clock time like 2026-11-21 14:19 as a UTC instant (spec R2.3)."""
+    day, at = _uk_wall_clock(value)
+    try:
+        return uk_local_to_utc(day, at)
+    except ValueError:
+        raise _bad("doesn't exist in UK time (the clocks went forward)") from None
+
+
+def _optional_uk_local_time(value: Any) -> datetime | None:
+    return read_uk_local_time(value) if _text(value) else None
+
+
 RequiredText = Annotated[str, BeforeValidator(_required)]
 OptionalText = Annotated[str | None, BeforeValidator(_optional_text)]
 Money = Annotated[Decimal, BeforeValidator(_money)]
@@ -176,6 +217,9 @@ OptionalCount = Annotated[int | None, BeforeValidator(_optional_count)]
 UtcTime = Annotated[datetime, BeforeValidator(read_utc_time)]
 UkDate = Annotated[date, BeforeValidator(read_uk_date)]
 ClockTime = Annotated[time, BeforeValidator(_clock_time)]
+Count = Annotated[int | None, BeforeValidator(read_count)]
+UkLocalTime = Annotated[datetime, BeforeValidator(read_uk_local_time)]
+OptionalUkLocalTime = Annotated[datetime | None, BeforeValidator(_optional_uk_local_time)]
 
 
 def uk_local_to_utc(day: date, at: time) -> datetime:
@@ -201,6 +245,8 @@ class CsvFormat:
     name: str  # how errors name the format, for example "Beyonk transactions"
     columns: tuple[str, ...]
     header_row: int = 1  # the spreadsheet row number of the header
+    # True when other columns may follow the named ones (Beyonk bookings' ticket types).
+    open: bool = False
 
 
 @dataclass(frozen=True)
@@ -261,9 +307,11 @@ def _check_header(
     expected = set(fmt.columns)
     present = set(header)
     missing = [c for c in fmt.columns if c not in present]
-    unexpected = len([h for h in header if h not in expected])
+    unexpected = 0 if fmt.open else len([h for h in header if h not in expected])
     repeated = sorted({h for h in header if h in expected and header.count(h) > 1})
-    if not (missing or unexpected or repeated):
+    # Other repeated names are counted, not quoted: if the header row is wrong, they're data.
+    other_repeats = len({h for h in header if h not in expected and header.count(h) > 1})
+    if not (missing or unexpected or repeated or other_repeats):
         return
     for alt in other:
         if set(header) == set(alt.columns):
@@ -278,6 +326,8 @@ def _check_header(
         parts.append(f"{unexpected} unexpected column{'s' if unexpected != 1 else ''}")
     if repeated:
         parts.append("repeated " + ", ".join(f'"{c}"' for c in repeated))
+    if other_repeats:
+        parts.append(f"{other_repeats} other repeated column{'s' if other_repeats != 1 else ''}")
     raise InvalidImportError(
         [
             Problem(
@@ -415,6 +465,58 @@ class RawFile:
 
     label: str  # for raw_payload.request, for example "transactions file"
     rows: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class Booking:
+    """One fact_booking row (docs/schema.md)."""
+
+    booking_reference: str
+    sold_at: datetime
+    session_at: datetime | None
+    session_end_at: datetime | None
+    session_date: date
+    cancelled: bool
+    channel: str
+    experience_id: str | None
+    experience_name: str | None
+    ticket_count: int | None
+    attendee_count: int | None
+    recorded_attendees: int | None
+    has_voucher: bool
+    payment_gbp: Decimal | None
+    refunds_gbp: Decimal | None
+    balance_gbp: Decimal | None
+    customer_booking_fee_gbp: Decimal | None
+    beyonk_fee_gbp: Decimal | None
+    processing_fee_gbp: Decimal | None
+    net_revenue_gbp: Decimal | None
+    extra: dict[str, Any]
+
+    @property
+    def business_date(self) -> date:
+        return sale_business_date(self.sold_at)
+
+
+@dataclass(frozen=True)
+class BookingLine:
+    """One fact_booking_item row (docs/schema.md)."""
+
+    booking_reference: str
+    line_no: int
+    kind: Literal["ticket", "addon"]
+    item_name: str
+    quantity: int
+
+
+@dataclass(frozen=True)
+class ParsedBookings:
+    range: ImportRange
+    bookings: list[Booking]
+    lines: list[BookingLine]
+    raw: RawFile
+    trimmed: int = 0
+    source: Literal["beyonk_bookings"] = "beyonk_bookings"
 
 
 @dataclass(frozen=True)
