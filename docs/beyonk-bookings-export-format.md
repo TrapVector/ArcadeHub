@@ -1,6 +1,6 @@
 # Beyonk bookings export format
 
-**Version:** DRAFT
+**Version:** v1 (agreed 2026-12-01)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -122,3 +122,4 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 ## Changelog
 
 - DRAFT — 2026-12-01 — first draft, from the real export's header row and Jeff's notes (M1 task 6b).
+- v1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).

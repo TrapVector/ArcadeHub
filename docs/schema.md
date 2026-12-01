@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** v1.2 DRAFT (v1 agreed 2026-11-29)
+**Version:** v1.2 (agreed 2026-12-01; v1 agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -438,3 +438,4 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 - v1 — 2026-11-29 — first agreed version (Jeff, [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)).
 - v1.1 DRAFT — 2026-11-30 — M1 task 6, `migrations/0002_takings_import.sql`: `business_date` without the 04:00 cut-off; `fact_takings.amount_net_gbp` nullable and `fees_gbp` added (R3.4); `fact_takings_item` and `v_takings_items` for till lines.
 - v1.2 DRAFT — 2026-12-01 — M1 task 6b, `migrations/0003_beyonk_bookings.sql`: `fact_booking`, `fact_booking_item`, `v_bookings` and `v_booking_items` from Beyonk's bookings export; `fact_takings.booking_reference` and `booking_provider`; `v_takings` takes session dates from the booking and adds `booking_provider`, `booking_reference` and `mentions_party`; `v_takings_items` adds `item_note_mentions_party` (O18, O19). `fact_takings.session_at` and `session_date`, always empty, are dropped; `v_takings` keeps both columns.
+- v1.2 — 2026-12-01 — agreed: view and column names, definitions and caveats (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).

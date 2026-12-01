@@ -575,3 +575,14 @@ Format:
 - **Alternatives:** a fixed column list with ticket types named in the contract; quoting repeated ticket-type names; counting line-only changes as unchanged.
 - **Who:** Claude (M1 task 6b)
 - **Revisit if:** Beyonk adds a non-count column that should be stored (it fails the import today, naming the column).
+
+## 2026-12-01 — Task 6b: review answers
+- **Context:** Jeff's answers to the "For you" list on [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18).
+- **Decision:**
+  - `docs/beyonk-bookings-export-format.md` is agreed as v1, with the booking-reference changes to the two transactions contracts.
+  - Schema v1.2 is agreed: the view and column names (`v_bookings`, `v_booking_items`, `booking_reference`, `channel`, `paid_at_till`, `cancelled`, `has_voucher`, `experience_name`, `session_end_at`, the `_gbp` columns, `booking_provider`, `mentions_party`, `item_note_mentions_party`), their definitions, and the new caveat wording.
+  - The CLI's generic "Rows" line stays for bookings imports.
+  - O20: Jeff wants the "How did you hear about us?" answer kept, as a check on marketing conversions. How it's kept without personal data is settled in the session before it's built.
+  - Jeff runs the first real bookings import after deploy; the O21 time-zone check follows it.
+- **Who:** Jeff (answers); Claude (record)
+- **Revisit if:** —
