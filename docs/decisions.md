@@ -593,3 +593,4 @@ Format:
 - **Alternatives:** keeping the answer text (may be personal); keyword mapping of free text (not needed: the options are fixed).
 - **Who:** Jeff (options, name, keep it); Claude (rule)
 - **Revisit if:** the options change in Beyonk (new ones show as `other`); some experiences turn out not to ask it (their bookings show null).
+- **Approved 2026-12-01:** Jeff agreed contract v1.1 and schema v1.3 (`heard_about`).

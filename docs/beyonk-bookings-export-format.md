@@ -1,6 +1,6 @@
 # Beyonk bookings export format
 
-**Version:** v1.1 DRAFT (v1 agreed 2026-12-01)
+**Version:** v1.1 (agreed 2026-12-01)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -126,3 +126,4 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 - DRAFT — 2026-12-01 — first draft, from the real export's header row and Jeff's notes (M1 task 6b).
 - v1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
 - v1.1 DRAFT — 2026-12-01 — the answer to "Where did you hear about us?" kept as `heard_about`, limited to its options (spec O20).
+- v1.1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
