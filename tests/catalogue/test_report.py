@@ -274,3 +274,25 @@ def test_r5_3_and_r5_7_booking_queries_carry_the_date_and_cancellation_caveats()
         "or people."
     ) in caveats
     assert any(c.startswith("Bookings aren't takings") for c in caveats)
+
+
+def test_r2_2_a_meta_organic_account_in_metas_time_zone_gets_the_caveat() -> None:
+    from arcadehub.core.metric_mapping import META_TIME_ZONE
+
+    zones = [AccountZone("instagram", "222", META_TIME_ZONE)]
+    caveats = query_context({"v_organic_daily"}, STATUSES, zones)[1]
+    note = "instagram account 222 reports in America/Los_Angeles"
+    assert any(c.startswith(note) for c in caveats)
+
+
+def test_organic_queries_say_views_include_ads_and_instagram_has_no_profile_visits() -> None:
+    caveats = query_context({"v_organic_daily"}, STATUSES, ZONES)[1]
+    assert any("include ads" in c and "views_from_ads" in c for c in caveats)
+    assert any("profile_visits is always null" in c for c in caveats)
+    assert any("backfilled days have none" in c for c in caveats)
+    assert not any("include ads" in c for c in query_context({"v_takings"}, STATUSES, ZONES)[1])
+
+
+def test_r4_1_reach_queries_say_to_pick_one_period_length() -> None:
+    caveats = query_context({"v_reach_period"}, STATUSES, ZONES)[1]
+    assert any("pick one period length" in c for c in caveats)
