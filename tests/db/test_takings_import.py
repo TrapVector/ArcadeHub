@@ -315,8 +315,10 @@ def test_o19_v_takings_shows_booking_references_and_the_till_party_flag(
     assert lines["s-0001/1"] is False
 
 
-def test_o19_a_re_import_after_the_migration_finds_rows_unchanged(db: psycopg.Connection) -> None:
-    # The references the import records match what the migration filled in for older rows.
+def test_o18_a_re_import_fills_a_missing_reference_then_finds_rows_unchanged(
+    db: psycopg.Connection,
+) -> None:
+    # Whether the migration's references match the import's: tests/db/test_migration_0003.py.
     as_ingest(db)
     import_beyonk(db)
     db.execute("UPDATE fact_takings SET booking_reference = NULL WHERE source = 'beyonk'")

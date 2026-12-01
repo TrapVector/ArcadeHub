@@ -17,7 +17,9 @@ ALTER TABLE fact_takings ADD COLUMN booking_provider text;
 -- booking_reference_in): the bracketed code that ends a Beyonk description, and SumUp's
 -- own columns, kept in extra_json.
 UPDATE fact_takings
-SET booking_reference = nullif(btrim(substring(item_name FROM '\(([^()]+)\)\s*$')), '')
+SET booking_reference = nullif(
+    btrim(substring(item_name FROM '\(([^()]+)\)\s*$'), E' \t\n\r\f\v'), ''
+)
 WHERE source = 'beyonk';
 UPDATE fact_takings
 SET booking_reference = extra_json ->> 'Booking Reference',

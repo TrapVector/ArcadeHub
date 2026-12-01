@@ -379,12 +379,13 @@ def mentions(text: str | None, word: str) -> bool:
 # The bracketed code that ends a Beyonk description: its booking reference (spec O18).
 # migrations/0003_beyonk_bookings.sql uses the same pattern for rows imported before it.
 _BOOKING_REFERENCE = re.compile(r"\(([^()]+)\)\s*$")
+_ASCII_SPACE = " \t\n\r\f\v"  # what the migration's btrim removes
 
 
 def booking_reference_in(description: str | None) -> str | None:
     """The booking reference at the end of a Beyonk description, or None if there isn't one."""
     m = _BOOKING_REFERENCE.search(description or "")
-    return (m[1].strip() or None) if m else None
+    return (m[1].strip(_ASCII_SPACE) or None) if m else None
 
 
 # --- what a parsed file holds ---------------------------------------------------------

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import psycopg
 from psycopg.types.json import Jsonb
 
+from arcadehub.core.imports import booking_reference_in
 from arcadehub.db.migrate import discover, migrate
 
 NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
@@ -51,6 +52,7 @@ def test_existing_takings_get_their_booking_reference_and_provider(
         _insert_taking(conn, "beyonk", "ch_1", "[Beyonk] Synthetic Ticket (syn001)", {})
         _insert_taking(conn, "beyonk", "ch_2", "[Beyonk] No reference", {})
         _insert_taking(conn, "beyonk", "ch_3", None, {})
+        _insert_taking(conn, "beyonk", "ch_4", "[Beyonk] Tabbed (\tsyn004 \t) ", {})
         _insert_taking(
             conn,
             "sumup",
@@ -72,4 +74,13 @@ def test_existing_takings_get_their_booking_reference_and_provider(
         ("ch_1", "syn001", None),
         ("ch_2", None, None),
         ("ch_3", None, None),
+        ("ch_4", "syn004", None),
     ]
+    # The importer reads every one of these descriptions the same way.
+    for description, reference in [
+        ("[Beyonk] Synthetic Ticket (syn001)", "syn001"),
+        ("[Beyonk] No reference", None),
+        (None, None),
+        ("[Beyonk] Tabbed (\tsyn004 \t) ", "syn004"),
+    ]:
+        assert booking_reference_in(description) == reference
