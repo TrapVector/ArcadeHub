@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "111",
+      "name": "Synthetic Arcade",
+      "access_token": "PAGE-TOKEN-SYNTHETIC",
+      "instagram_business_account": {
+        "id": "222"
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFI",
+      "after": "QVFI"
+    },
+    "next": "https://graph.facebook.com/v27.0/me/accounts?access_token=SYSTEM-TOKEN-SYNTHETIC&after=QVFI"
+  }
+}

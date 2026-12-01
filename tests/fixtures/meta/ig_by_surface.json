@@ -1,0 +1,107 @@
+{
+  "data": [
+    {
+      "id": "222/insights/views/day",
+      "name": "views",
+      "period": "day",
+      "title": "Views",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 620,
+        "breakdowns": [
+          {
+            "dimension_keys": [
+              "media_product_type"
+            ],
+            "results": [
+              {
+                "dimension_values": [
+                  "CAROUSEL_CONTAINER"
+                ],
+                "value": 40
+              },
+              {
+                "dimension_values": [
+                  "POST"
+                ],
+                "value": 120
+              },
+              {
+                "dimension_values": [
+                  "REEL"
+                ],
+                "value": 300
+              },
+              {
+                "dimension_values": [
+                  "AD"
+                ],
+                "value": 160
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "222/insights/total_interactions/day",
+      "name": "total_interactions",
+      "period": "day",
+      "title": "Interactions",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 25,
+        "breakdowns": [
+          {
+            "dimension_keys": [
+              "media_product_type"
+            ],
+            "results": [
+              {
+                "dimension_values": [
+                  "REEL"
+                ],
+                "value": 25
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "222/insights/likes/day",
+      "name": "likes",
+      "period": "day",
+      "title": "Likes",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 21,
+        "breakdowns": [
+          {
+            "dimension_keys": [
+              "media_product_type"
+            ],
+            "results": [
+              {
+                "dimension_values": [
+                  "AD"
+                ],
+                "value": 5
+              },
+              {
+                "dimension_values": [
+                  "REEL"
+                ],
+                "value": 16
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v27.0/111/insights?access_token=SYSTEM-TOKEN-SYNTHETIC&since=1",
+    "next": "https://graph.facebook.com/v27.0/111/insights?access_token=SYSTEM-TOKEN-SYNTHETIC&until=2"
+  }
+}

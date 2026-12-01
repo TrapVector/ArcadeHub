@@ -619,3 +619,31 @@ Format:
   - O21 resolved: through `query`, every booking with a Beyonk charge was made within 5 minutes of its charge, in summer and winter time alike, with no one-hour gaps. The export's times are UK local time. Counts only were reported in the session.
 - **Who:** Jeff (imports); Claude (check, record)
 - **Revisit if:** a later import shows bookings an hour away from their charges.
+
+## 2026-12-01 — Task 8 ask first: Meta setup, organic metrics and backfill depth
+- **Context:** M1 task 8's Ask first list, plus what Meta's current docs (Graph API v27.0, read 2026-12-01) and a shape-only probe of the real API showed. The probe ran in Jeff's Cloud Shell and printed every number as 0 and every ID as `ID`, so no figures reached the session.
+- **Decision:**
+  - Setup: no Meta app existed, so Jeff created one and a read-only system user, following steps now in `docs/before-you-start.md`. The business portfolio and every asset in it are Jeff's own. The token never expires (Jeff; to review in the end-of-milestone security pass). It's stored as `meta-token`, and the sync job may read it (`docs/deploy.md` step 17). The connection check passed: one Page, with its Instagram account linked.
+  - Permissions: the earlier list plus `pages_show_list`, which the job needs to find the Page. `read_insights` was added by customizing the app's Page use case.
+  - Each account is found from the token, with no IDs stored anywhere: exactly one Page and its one linked Instagram account, or the run fails. More than one waits for multi-site support, if that ever happens (Jeff).
+  - Organic metrics, mapped to `fact_organic_daily` (Jeff agreed the mapping; versioned in `core/metric_mapping.py`, R4.2):
+
+    | Column | Facebook Page | Instagram |
+    | :- | :- | :- |
+    | `views` | `page_media_view` | `views` |
+    | `interactions` | `page_post_engagements` | `total_interactions` |
+    | `profile_visits` | `page_views_total` | none: Meta removed `profile_views` in January 2025, so always null (per-post profile visits come in task 9) |
+    | `link_clicks` | `page_total_actions` | `profile_links_taps` (address, call, email and text buttons; Meta removed `website_clicks`) |
+    | `followers` | `page_follows` | the account's `followers_count`, read by each daily run and recorded for the Meta day it's read on (about 21:00 Pacific; that day's other metrics come with the next run); the API keeps no daily history, so backfilled days have none |
+    | `follows` | `page_daily_follows_unique` | `follows_and_unfollows`, `FOLLOWER` part |
+    | reach (`fact_reach_period`) | `page_total_media_view_unique` for 1, 7 and 28 days | `reach`, daily |
+
+    Everything else Meta returns for these requests goes in `metrics_json` under ArcadeHub names, including the parts that came from ads, so organic-only figures are available (Jeff: "as long as we can differentiate as needed"; optimize for evaluation and common questions over spot checks). Main columns are Meta's own totals, ads included. Reach has no ads split: unique counts can't be subtracted.
+  - Facebook's 7- and 28-day reach are kept as their own periods (Jeff: "let's not toss away useful data").
+  - Backfill: never before 2026-01-01 (spec R1.8 updated; the accounts started in spring 2026 and the arcade opened on 24 July 2026, now in spec §1 and `CLAUDE.md`). Days an API returns nothing for aren't written.
+  - Spec R4.2's example corrected: Meta removed the Page reach metrics on 2026-06-15 and replaced them with unique media viewers; Instagram's `reach` is current.
+  - Meta's days run midnight to midnight US Pacific time on both platforms (the probe: every daily value ends at 08:00 UTC in November). Business dates for these sources are Meta's days, as `docs/schema.md` says ("the platform's calendar day"); each account's time zone is recorded as `America/Los_Angeles`, so `catalogue` reports the mismatch (R2.2).
+  - The token goes in an `Authorization: Bearer` header, never a URL (the probe showed Graph accepts it). Meta's `paging` links carry the token, so they're dropped before anything is stored.
+- **Claude's calls:** Graph API v27.0, pinned; a 28-day trailing window for both sources; Page insights in requests of up to 90 days (Meta's limit), Instagram's in 30-day requests for reach and one request set per day for the rest; a metric Meta rejects fails the run (spec §7), a metric Meta returns no value for is null (R4.3), and a value of −1 is null and listed in `below_threshold` (R4.7).
+- **Who:** Jeff (setup, metrics, ads, reach periods, backfill depth, expiry); Claude (API details).
+- **Revisit if:** the arcade adds a second Page or Instagram account; Meta changes a metric (the monthly upstream watch, R10.4); the security pass changes the token's expiry.

@@ -49,6 +49,26 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
         "v_organic_daily",
         "Instagram withholds some metrics for accounts under 100 followers; those are null.",
     ),
+    Caveat(
+        "v_organic_daily",
+        "views and interactions are Meta's totals and include ads. metrics_json has the part "
+        "from ads (views_from_ads; on Instagram also interactions_from_ads, likes_from_ads and "
+        "others): subtract it for organic only.",
+    ),
+    Caveat(
+        "v_organic_daily",
+        "Instagram's profile_visits is always null: Meta stopped giving it in January 2025. "
+        "Its link_clicks counts taps on the profile's contact buttons, not its website link.",
+    ),
+    Caveat(
+        "v_organic_daily",
+        "Instagram's followers is read once a day by the daily sync, so backfilled days have none.",
+    ),
+    Caveat(
+        "v_reach_period",
+        "Facebook Page reach comes for 1, 7 and 28 days ending each day: pick one period "
+        "length. Instagram's is daily only.",
+    ),
     Caveat("v_marketing_daily", "meta_ads conversions for the last 28 days may still change."),
     Caveat(
         "v_takings",

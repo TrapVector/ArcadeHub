@@ -102,7 +102,8 @@ def test_scheduled_refuses_a_task_index_with_no_source(ingest_url: str, index: s
     deps = _deps(ingest_url, FakeBankHolidaysClient(), None)
     args = build_parser().parse_args(["sync", "--scheduled"])
     assert cmd.run_sync(args, deps, {"CLOUD_RUN_TASK_INDEX": index}) == 1
-    assert _out(deps) == f"error: CLOUD_RUN_TASK_INDEX is {index!r}; expected 0 to 0.\n"
+    last = len(SCHEDULED) - 1
+    assert _out(deps) == f"error: CLOUD_RUN_TASK_INDEX is {index!r}; expected 0 to {last}.\n"
 
 
 def test_sync_needs_a_source_or_scheduled(capsys: pytest.CaptureFixture[str]) -> None:

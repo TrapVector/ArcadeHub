@@ -104,7 +104,7 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 - Versioned metric mapping (R4.2); nulls for missing metrics (R4.3); `below_threshold` for withheld small values (R4.7); account time zone recorded (R2.2); caveats (R4.4).
 - Daily account-level organic metrics into `fact_organic_daily`; backfill to the API's maximum (Instagram about 90 days, so this task matters for the history goal).
 - Contract tests against synthetic fixtures shaped like current responses.
-- **Ask first:** confirm the Meta app and system-user token are in Secret Manager; which organic metrics matter most to Jeff (the rest are kept in `metrics_json`).
+- **Ask first:** confirm the Meta app and system-user token are in Secret Manager; which organic metrics matter most to Jeff (the rest are kept in `metrics_json`). Answered 2026-12-01 (`docs/decisions.md`). The deploy workflow (`--tasks`, `meta-token`), `docs/deploy.md`, `docs/before-you-start.md` and the catalogue caveats are touched too (agreed 2026-12-01).
 - **Done when:** backfill and the daily sync run in production for both sources; `catalogue` shows coverage and caveats; Jeff spot-checks one week's figures against Meta's own Insights; every rule touched has a named test.
 
 ### 9. Meta content and stories

@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "name": "page_media_view",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_media_view/day",
+      "values": [
+        {
+          "value": 150,
+          "end_time": "2026-11-03T08:00:00+0000",
+          "start_time": "2026-11-02T08:00:00+0000",
+          "is_from_followers": "1"
+        },
+        {
+          "value": 260,
+          "end_time": "2026-11-03T08:00:00+0000",
+          "start_time": "2026-11-02T08:00:00+0000",
+          "is_from_followers": "0"
+        }
+      ]
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v27.0/111/insights?access_token=PAGE-TOKEN-SYNTHETIC&since=1",
+    "next": "https://graph.facebook.com/v27.0/111/insights?access_token=PAGE-TOKEN-SYNTHETIC&until=2"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "id": "222/insights/follows_and_unfollows/day",
+      "name": "follows_and_unfollows",
+      "period": "day",
+      "title": "Follows and unfollows",
+      "description": "Synthetic.",
+      "total_value": {
+        "breakdowns": [
+          {
+            "dimension_keys": [
+              "follow_type"
+            ],
+            "results": [
+              {
+                "dimension_values": [
+                  "FOLLOWER"
+                ],
+                "value": 6
+              },
+              {
+                "dimension_values": [
+                  "NON_FOLLOWER"
+                ],
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v27.0/111/insights?access_token=SYSTEM-TOKEN-SYNTHETIC&since=1",
+    "next": "https://graph.facebook.com/v27.0/111/insights?access_token=SYSTEM-TOKEN-SYNTHETIC&until=2"
+  }
+}

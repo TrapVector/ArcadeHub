@@ -97,7 +97,7 @@ jobs:
         run: |
           gcloud run jobs deploy "$SYNC_JOB" --image "$IMAGE" --region "$REGION" \
             --service-account "arcadehub-sync@$PROJECT.iam.gserviceaccount.com" \
-            --set-secrets "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest" \
+            --set-secrets "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest,ARCADEHUB_META_TOKEN=meta-token:latest" \
             --command hub --args sync,--scheduled \
-            --tasks 1 --max-retries 0 --task-timeout 10m --cpu 1 --memory 512Mi \
+            --tasks 3 --max-retries 0 --task-timeout 10m --cpu 1 --memory 512Mi \
             --quiet --no-user-output-enabled >/dev/null 2>&1

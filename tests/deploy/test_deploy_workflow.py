@@ -173,7 +173,8 @@ def test_sync_job_runs_one_task_per_scheduled_source_with_the_ingest_secrets() -
     assert _flag(job, "--region") == "$REGION"
     assert _flag(job, "--service-account").startswith("arcadehub-sync@")
     assert _flag(job, "--set-secrets") == (
-        "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest"
+        "ARCADEHUB_DB_URLS=db-urls:latest,ARCADEHUB_GITHUB_TOKEN=github-issues-token:latest,"
+        "ARCADEHUB_META_TOKEN=meta-token:latest"
     )
 
 
