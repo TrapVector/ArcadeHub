@@ -5,7 +5,7 @@ null), and the follower count read only on incremental runs.
 """
 
 from collections.abc import Iterator, Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -22,6 +22,7 @@ from tests.support.meta import IG_ID, PAGE_TOKEN, SYSTEM_TOKEN, fixture
 D = date.fromisoformat
 NOW = datetime(2026, 11, 4, 5, 0, tzinfo=UTC)  # the last complete Meta day is 2 November
 NOV2 = D("2026-11-02")
+FOLLOWERS_DAY = NOV2  # the day an incremental run records the follower count for
 
 
 def answers(label: str, path: str, params: Mapping[str, str]) -> dict[str, Any]:
@@ -159,3 +160,22 @@ def test_a_page_with_no_instagram_account_fails_with_what_to_do(conn: psycopg.Co
     out = _sync(conn, FakeGraphClient(unlinked))
     assert (out.ok, out.error_type) == (False, "meta_accounts")
     assert "Link the account to the Page" in (out.error_summary or "")
+
+
+def test_r1_5_rebuild_keeps_a_follower_count_that_later_payloads_lack(
+    conn: psycopg.Connection, owner: psycopg.Connection
+) -> None:
+    # Two daily runs: the first reads the count for its day, the second re-pulls that day
+    # without one. The rebuild must take the count from the first run's payload.
+    def no_count(label: str, path: str, params: Mapping[str, str]) -> dict[str, Any]:
+        return {"id": IG_ID} if path == IG_ID else quiet_follows(label, path, params)
+
+    _sync(conn, FakeGraphClient(quiet_follows))
+    next_day = FixedClock(NOW + timedelta(days=1))
+    run_source(conn, next_day, instagram_source(FakeGraphClient(no_count)), "incremental")
+    owner.execute("DELETE FROM fact_organic_daily")
+    offline = FakeGraphClient(answers, SyncError("meta_unreachable", "offline"))
+    day = FOLLOWERS_DAY
+    out = run_source(conn, FixedClock(NOW), instagram_source(offline), "rebuild", day, day)
+    assert out.ok, out.error_summary
+    assert _rows(owner, "SELECT date, followers FROM v_organic_daily") == [(day, 830)]

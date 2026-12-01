@@ -12,7 +12,7 @@ bundle into rows. This module does the rest the same way for both:
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -99,6 +99,16 @@ class MetaOrganic:
                 "bad_format", f"Meta's response for {self.name} isn't in the expected format: {e}."
             ) from None
 
+    def _carry(self, earlier: Stored[OrganicDay] | None, later: OrganicDay) -> OrganicDay:
+        """A later bundle's day, keeping an earlier bundle's follower count if it has none.
+
+        Instagram's count is in only one run's bundle; later runs re-pull the day without it.
+        """
+        if not self.carry_followers or earlier is None or later.columns["followers"] is not None:
+            return later
+        kept = earlier.row.columns["followers"]
+        return replace(later, columns={**later.columns, "followers": kept})
+
     def rebuild(self, ctx: SyncContext, date_from: date, date_to: date) -> RunResult:
         stored = payloads_covering(ctx.conn, ctx.unit_id, self.name, date_from, date_to)
         if not stored:
@@ -120,7 +130,7 @@ class MetaOrganic:
             new_days, new_reach = self._parse(p.payload)
             for d in new_days:
                 if date_from <= d.date <= date_to:
-                    days[d.date] = Stored(d, p.raw_payload_id)
+                    days[d.date] = Stored(self._carry(days.get(d.date), d), p.raw_payload_id)
             for r in new_reach:
                 if date_from <= r.period_end <= date_to:
                     periods[(r.period_start, r.period_end)] = Stored(r, p.raw_payload_id)
