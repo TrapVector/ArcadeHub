@@ -1,6 +1,6 @@
 # Beyonk bookings export format
 
-**Version:** v1.2 (agreed 2026-12-01)
+**Version:** v1.3 (agreed 2026-12-01)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -71,7 +71,7 @@ The first line is the header. Every column in the table must be there, once, in 
 | `experience_question_<n>`, `global_question_<n>` | text | no, any number of them | A customer's answers to booking questions, each as `<question>: <answer>`. **Free text, may be personal.** | dropped before anything is stored, except the answer to "Where did you hear about us?", kept as `heard_about` (below, spec O20) |
 | any other column | count | no | A ticket type: how many the booking has. The column's name is the ticket's name. Untrusted text. | one `fact_booking_item` row per ticket type above zero, `kind` `ticket` |
 
-**Money** is a decimal with at most 2 places, at most 10 digits before the point and an optional leading minus, for example `110.07`, `-4.5`, `0`. An empty money field is stored as null.
+**Money** is a decimal with at most 10 digits before the point and an optional leading minus, for example `110.07`, `-4.5`, `0`. Beyonk sometimes writes an amount as a computer's float, like `0.47000000000000003` for 0.47: a value with more than 2 decimal places is stored as its whole number of pence when it's within a millionth of a pound of one, and fails the import otherwise (a real fraction of a penny, like `0.4675`). An empty money field is stored as null.
 
 **Count** is a whole number, zero or more.
 
@@ -105,7 +105,7 @@ The import reads the whole file first. Any problem means nothing is imported, an
 4. `when` is a UK time that exists, as above. `start` and `finish` are too, or are empty.
 5. `date` is a date like `2026-11-22`.
 6. `currency` is `gbp`, in any case (spec R3.3).
-7. The money columns are money or empty.
+7. The money columns are money or empty, with no fraction of a penny beyond a float's rounding.
 8. `ticket_count`, `attendee_count`, `recorded_attendees` and every ticket-type column are counts or empty. A value in a column with no name fails too.
 9. `cancelled` is `yes` or `no`, in any case.
 10. `addons` is an add-on list or empty.
@@ -141,3 +141,5 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 - v1.1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
 - v1.2 DRAFT — 2026-12-01 — `heard_about` reads Beyonk's own option labels (for example `Google Search`), adds TikTok, and treats `No answer provided` as no answer (Jeff's list of the labels). One label per cell: it's a single-choice question (Jeff).
 - v1.2 — 2026-12-01 — agreed (Jeff, [PR #19](https://github.com/TrapVector/ArcadeHub/pull/19)).
+- v1.3 DRAFT — 2026-12-01 — money written as a float (for example `0.47000000000000003`) is read as its whole number of pence; a real fraction of a penny still fails (Jeff, after the first real import).
+- v1.3 — 2026-12-01 — agreed (Jeff, [PR #20](https://github.com/TrapVector/ArcadeHub/pull/20)).

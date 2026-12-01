@@ -297,7 +297,9 @@ BAD_CELLS = [
     ("date", "next Saturday", "not a date like 2026-11-02 or 02/11/2026."),
     ("currency", "eur", "isn't gbp. Only GBP is supported."),
     ("payment", "£25", "not an amount like 12.50 (at most 2 decimal places, no £ or commas)."),
-    ("refunds", "1.005", "not an amount like 12.50 (at most 2 decimal places, no £ or commas)."),
+    ("refunds", "1.005", "has a fraction of a penny (more than 2 decimal places)."),
+    ("customer_booking_fee", "0.4675", "has a fraction of a penny (more than 2 decimal places)."),
+    ("payment", "29.60001", "has a fraction of a penny (more than 2 decimal places)."),
     (
         "net_revenue",
         "1,000",
@@ -460,3 +462,37 @@ def test_o20_r9_1_only_the_option_reaches_the_raw_copy() -> None:
     assert raw["syn006"]["heard_about"] == "Friend"
     assert raw["syn001"]["heard_about"] == "other"
     assert "A friend" not in json.dumps(list(raw.values()))
+
+
+# --- money written as a float -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        ("customer_booking_fee", "0.30000000000000004", "0.30"),
+        ("customer_booking_fee", "2.9899999999999998", "2.99"),
+        ("payment", "17.420000000000002", "17.42"),
+        ("refunds", "-1.2000000000000002", "-1.20"),
+        ("net_revenue", "16.849999", "16.85"),  # a millionth of a pound away
+        ("payment", "25", "25"),  # ordinary money is unchanged
+    ],
+)
+def test_money_written_as_a_float_is_its_whole_number_of_pence(
+    column: str, value: str, expected: str
+) -> None:
+    booking = by_ref(edit(2, column, value))["syn001"]
+    stored = {
+        "customer_booking_fee": booking.customer_booking_fee_gbp,
+        "payment": booking.payment_gbp,
+        "refunds": booking.refunds_gbp,
+        "net_revenue": booking.net_revenue_gbp,
+    }[column]
+    assert stored == Decimal(expected)
+    assert str(stored) == expected
+
+
+def test_just_over_the_tolerance_is_refused() -> None:
+    assert lines(edit(2, "payment", "25.0000011")) == [
+        'Row 2, column "payment": has a fraction of a penny (more than 2 decimal places).'
+    ]
