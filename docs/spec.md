@@ -20,6 +20,10 @@ How it differs from what's out there:
 - Off-the-shelf connectors (Windsor.ai, Supermetrics, Adspirer) cost a subscription, keep the data on a third party, cover ads but not the till and booking systems, and give no control over the schema or the questions that can be asked.
 - Each platform's own reporting is siloed, exports are click-heavy (Meta Insights is six separate exports), and some history disappears (Instagram account metrics are kept for 90 days only).
 
+### This arcade
+
+ArcadeHub is built first for this arcade and its circumstances, not as a general product. Continue Arcades Hemel opened to the public on 24 July 2026, after an opening party on the evening of 23 July, so takings and bookings start then. Its Facebook Page and Instagram account were created in spring 2026. The key goal is to see how social media and ads influence takings, to direct future investment. So designs keep what's useful for this arcade's real data and questions, and don't keep things that can never fill here just to stay general (Jeff, 2026-12-01).
+
 A good experience: Jeff asks a business question in an ordinary Claude session ("What did each £ of Meta spend in October return in bookings?") and gets a correct answer, with its caveats, without exporting anything.
 
 ## 2. Users
@@ -69,7 +73,7 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 - **R1.5** The raw payload is stored before normalization. Facts can be rebuilt from stored raw payloads without calling the API again.
 - **R1.6** A failed source doesn't stop the others. Each run writes a `sync_log` row with the source, start and end time, date range covered, status, row counts and an error summary. The error summary contains no payload data.
 - **R1.7** The incremental run for every API source is scheduled daily, so that no source's data is more than a day old (§3).
-- **R1.8** Backfill depth: each API's maximum history, plus older history imported from exports Jeff already has.
+- **R1.8** Backfill depth: each API's maximum history, but never before 1 January 2026 (the Meta accounts started in spring 2026 and the arcade opened in July 2026, §1), plus older history imported from exports Jeff already has. (Start date added 2026-12-01, M1 task 8.)
 
 ### 4.2 Dates and time
 
@@ -89,7 +93,7 @@ Rules are numbered R<section>.<n>. Each one becomes at least one named test.
 ### 4.4 Metrics
 
 - **R4.1** Reach and frequency are stored per period exactly as the platform reports them, in `fact_reach_period`. They are never summed across days, periods or platforms. The `metrics` tool refuses to aggregate them, and says why. The one exception to where it's stored: a single post's or story's lifetime reach is kept with its metrics (`fact_content`, `fact_content_snapshot`), and is never added across items either.
-- **R4.2** Platform metric names are mapped to ArcadeHub's names through a versioned mapping. For example, Meta renamed Impressions to Views (Nov 2025) and Reach to Viewers (Jun 2026). Only current platform metrics are requested.
+- **R4.2** Platform metric names are mapped to ArcadeHub's names through a versioned mapping. For example, Meta renamed Impressions to Views (Nov 2025), and on 15 June 2026 removed the Facebook Page reach metrics (`page_impressions_unique` and others), replacing them with unique media viewers (`page_total_media_view_unique`); Instagram's `reach` is still current. Only current platform metrics are requested. (Example corrected 2026-12-01 from Meta's docs, M1 task 8.)
 - **R4.3** A metric a platform doesn't provide for a row is stored as null, never zero.
 - **R4.4** Known gaps are recorded as caveats that `catalogue` reports. Examples: Instagram metrics unavailable under 100 followers, no insights for media inside albums, conversions in the last N days may still change.
 - **R4.5** Posts and reels get a daily metrics snapshot for their first 28 days after publishing, then only the latest metrics are kept up to date. Snapshots are never overwritten.

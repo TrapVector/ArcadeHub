@@ -13,13 +13,13 @@ Written in M1 task 5 from Google's and Neon's docs as they read on 2026-11-29. D
 | `arcadehub` | Cloud Run service: the MCP server on `/mcp` and imports on `/import`, each with its own bearer token, checked by the app. Scales to zero; at most 2 instances. | `arcadehub-service` (reads `mcp-token`, `import-token`, `db-urls`) |
 | `arcadehub-migrate` | Cloud Run Job: `hub migrate`, run by every deploy before the service is updated. | `arcadehub-migrate` (reads `db-owner-url`) |
 | `arcadehub` (Artifact Registry) | Docker images, one per deployed commit; the 5 newest are kept. | — |
-| `arcadehub-sync` | Cloud Run Job: one task per scheduled source, each running `hub sync --scheduled` (task 7). Deployed by every merge, run by Cloud Scheduler. No retries. | `arcadehub-sync` (reads `db-urls`, `github-issues-token`) |
+| `arcadehub-sync` | Cloud Run Job: one task per scheduled source, each running `hub sync --scheduled` (task 7; `meta_page` and `instagram` from task 8). Deployed by every merge, run by Cloud Scheduler. No retries. | `arcadehub-sync` (reads `db-urls`, `github-issues-token`, `meta-token`) |
 | `arcadehub-sync-daily` | Cloud Scheduler job: runs `arcadehub-sync` at 05:00 Europe/London. | `arcadehub-scheduler` (may run that one job) |
 | Failure alert | Cloud Monitoring policy: emails Jeff when an `arcadehub-sync` execution fails (spec R10.3). | — |
 | GitHub Actions `deploy` | Builds, pushes, migrates, deploys the service and the sync job. Signs in by Workload Identity Federation: no keys. | `arcadehub-deploy` |
 | Neon | Postgres, AWS Europe (London). Logins: `arcadehub_mcp`, `arcadehub_context_login`, `arcadehub_ingest_login`, each in one group role only. | — |
 
-Steps 1–10 were task 5's. Steps 11–15 are task 7's: step 11 before its pull request merges (the deploy needs the sync job's account and secret), the rest after. The 4-hourly stories scheduler comes in task 9.
+Steps 1–10 were task 5's. Steps 11–15 are task 7's: step 11 before its pull request merges (the deploy needs the sync job's account and secret), the rest after. Step 16 is task 6's. Steps 17 and 18 are task 8's: 17 before its pull request merges, 18 after. The 4-hourly stories scheduler comes in task 9.
 
 ## Before you start
 
@@ -383,6 +383,65 @@ SERVICE_URL="$(gcloud run services describe arcadehub --region="$REGION" --forma
 curl -s -o /dev/null -w '%{http_code}\n' -X POST "$SERVICE_URL/import"
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "Authorization: Bearer $(gcloud secrets versions access latest --secret=mcp-token)" "$SERVICE_URL/import"
 ```
+
+## 17. Meta token (added in M1 task 8, before its pull request merges)
+
+The app, system user and token come first: `docs/before-you-start.md`, "Before task 8". Then, with step 1 pasted, store the token and the app secret at prompts that don't echo (nothing appears as you paste):
+
+```bash
+read -rs -p "Meta system user token: " META_TOKEN; echo
+printf '%s' "$META_TOKEN" | gcloud secrets create meta-token --data-file=-
+unset META_TOKEN
+read -rs -p "Meta app secret: " META_SECRET; echo
+printf '%s' "$META_SECRET" | gcloud secrets create meta-app-secret --data-file=-
+unset META_SECRET
+```
+
+`meta-app-secret` is first used in task 9 (webhook signatures). Wait a minute or two before the next block: Google can take that long before a new secret can be used, and until then commands that use it fail with "does not exist". If one does, wait another minute and run that command again; it's safe to repeat. Don't re-run the create commands.
+
+Let the sync job read the token. The deploy mounts it, so this must be done before task 8's pull request merges:
+
+```bash
+SYNC_SA="arcadehub-sync@$PROJECT_ID.iam.gserviceaccount.com"
+gcloud secrets add-iam-policy-binding meta-token --role=roles/secretmanager.secretAccessor \
+  --member="serviceAccount:$SYNC_SA"
+```
+
+*Check:*
+- `gcloud secrets get-iam-policy meta-token --format='value(bindings.members)'` shows only `arcadehub-sync`.
+- The token sees one Page with a linked Instagram account. This prints `1` and `true`, and no names or figures:
+
+```bash
+TOKEN="$(gcloud secrets versions access latest --secret=meta-token)"
+curl -sG https://graph.facebook.com/v27.0/me/accounts -H "Authorization: Bearer $TOKEN" \
+  --data-urlencode "fields=instagram_business_account" | jq '(.data|length), (.data[0].instagram_business_account != null)'
+unset TOKEN
+```
+
+If it prints an `error` instead, its `code` and `type` say why (190: the token is invalid or revoked; 200 or 10: a permission is missing).
+
+## 18. First Meta runs and backfill (after task 8 merges)
+
+The merge's deploy gives the sync job three tasks: `bank_holidays`, `meta_page` and `instagram`. Run it once by hand:
+
+```bash
+gcloud run jobs execute arcadehub-sync --region="$REGION" --wait
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="arcadehub-sync"' \
+  --limit=10 --format='value(textPayload)'
+```
+
+*Check:* the log shows `meta_page: success.` and `instagram: success.`, each with the last 28 days.
+
+Then backfill each source from 1 January 2026 (spec R1.8) to the day before the first run. Days before an account existed come back empty and aren't written. Each command runs one execution with one task, given 30 minutes:
+
+```bash
+for s in meta_page instagram; do
+  gcloud run jobs execute arcadehub-sync --region="$REGION" --wait --tasks=1 --task-timeout=30m \
+    --args="backfill,$s,2026-01-01,$(date -d '29 days ago' +%Y-%m-%d)"
+done
+```
+
+*Check:* in a new claude.ai chat, `catalogue` shows `meta_page` and `instagram` with coverage from early 2026 (Facebook) and from the earliest day Instagram still serves, and a caveat that their days run on US Pacific time. A chunk that fails is listed in the log with its dates and can be re-run alone, with those dates.
 
 ## Changing the token
 

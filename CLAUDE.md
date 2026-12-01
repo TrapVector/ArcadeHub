@@ -2,6 +2,8 @@
 
 ArcadeHub: a private data source for Continue Arcades Hemel that Claude interrogates through a read-only MCP connector (plus two narrow context-write tools). Scheduled jobs pull marketing and sales data into one Postgres store. Owner: Jeff. Milestone 1 of 3; no UI, ever. The code and docs are public; the data never is.
 
+Built for this arcade first (spec §1, "This arcade"): it opened on 24 July 2026, its Meta accounts started in spring 2026, and the point is to see how social media and ads drive takings. Design for its real data and questions; don't keep columns, metrics or features that can never fill here just to be general, and prefer what makes analysis easy over matching a platform's UI, as long as the platform's own figure can still be had (Jeff, 2026-12-01).
+
 Read these before starting any task:
 - `docs/spec.md`: what we're building and how it behaves (rules R1.1 onwards; §0 is the public-repo data rule)
 - `docs/workflow.md`: how tasks are planned, built in atomic commits, reviewed (review tour) and run in parallel
