@@ -66,9 +66,8 @@ def test_existing_takings_get_their_booking_reference_and_provider(
         migrate(conn, files)
         rows = conn.execute(
             "SELECT transaction_id, booking_reference, booking_provider FROM fact_takings"
-            " ORDER BY transaction_id"
         ).fetchall()
-    assert rows == [
+    assert sorted(rows) == [
         ("S1", "syn005", "Synthetic Provider"),
         ("S2", None, None),
         ("ch_1", "syn001", None),
