@@ -634,7 +634,7 @@ Format:
     | `interactions` | `page_post_engagements` | `total_interactions` |
     | `profile_visits` | `page_views_total` | none: Meta removed `profile_views` in January 2025, so always null (per-post profile visits come in task 9) |
     | `link_clicks` | `page_total_actions` | `profile_links_taps` (address, call, email and text buttons; Meta removed `website_clicks`) |
-    | `followers` | `page_follows` | the account's `followers_count`, read on each daily run for the day before; the API keeps no daily history, so backfilled days have none |
+    | `followers` | `page_follows` | the account's `followers_count`, read by each daily run and recorded for the Meta day it's read on (about 21:00 Pacific; that day's other metrics come with the next run); the API keeps no daily history, so backfilled days have none |
     | `follows` | `page_daily_follows_unique` | `follows_and_unfollows`, `FOLLOWER` part |
     | reach (`fact_reach_period`) | `page_total_media_view_unique` for 1, 7 and 28 days | `reach`, daily |
 

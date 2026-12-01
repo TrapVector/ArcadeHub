@@ -151,3 +151,12 @@ def test_r1_8_backfills_start_no_earlier_than_2026_and_end_on_the_last_complete_
     last = D("2026-11-30")
     assert backfill_range(D("2025-06-01"), D("2026-12-31"), last) == (D("2026-01-01"), last)
     assert backfill_range(D("2025-01-01"), D("2025-12-31"), last) is None
+
+
+def test_r1_5_a_payload_with_a_later_follower_count_covers_that_day(
+    conn: psycopg.Connection,
+) -> None:
+    dates = {"date_from": "2026-11-01", "date_to": "2026-11-02", "through": "2026-11-03"}
+    _, payload = _run(conn, dates)
+    found = payloads_covering(conn, "hemel", SOURCE, D("2026-11-03"), D("2026-11-03"))
+    assert [p.raw_payload_id for p in found] == [payload]

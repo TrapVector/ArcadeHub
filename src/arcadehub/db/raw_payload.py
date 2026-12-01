@@ -60,7 +60,10 @@ def latest_payload(conn: psycopg.Connection, unit_id: str, source: str) -> Store
 def payloads_covering(
     conn: psycopg.Connection, unit_id: str, source: str, date_from: date, date_to: date
 ) -> list[StoredPayload]:
-    """Stored payloads whose `date_from`..`date_to` overlaps the range, oldest first.
+    """Stored payloads whose dates overlap the range, oldest first.
+
+    A payload's dates run from `date_from` to `through` if it has one (a follower count read
+    on a later day), else to `date_to`.
 
     For sources that store one dated bundle per run (the Meta sources), so a rebuild can
     replay them in order and the latest payload wins for each day (R1.5).
@@ -68,7 +71,8 @@ def payloads_covering(
     rows = conn.execute(
         "SELECT raw_payload_id, received_at, request, payload FROM raw_payload"
         " WHERE unit_id = %s AND source = %s"
-        " AND (payload->>'date_from')::date <= %s AND (payload->>'date_to')::date >= %s"
+        " AND (payload->>'date_from')::date <= %s"
+        " AND COALESCE(payload->>'through', payload->>'date_to')::date >= %s"
         " ORDER BY received_at, raw_payload_id",
         (unit_id, source, date_to, date_from),
     ).fetchall()

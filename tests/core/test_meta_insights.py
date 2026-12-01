@@ -189,3 +189,15 @@ def test_a_malformed_response_names_where_without_quoting_values() -> None:
         instagram_rows(parse_bundle(_ig([response("totals", body, NOV2)])))
     assert "secret-123" not in str(caught.value)
     assert "totals response" in str(caught.value)
+
+
+def test_a_follower_count_read_after_the_metrics_range_is_kept_but_that_days_reach_is_not() -> None:
+    raw = _ig(
+        [response("reach", fixture("ig_reach")), response("followers", fixture("ig_user"), NOV3)],
+        NOV2,
+        NOV2,
+    )
+    raw["through"] = NOV3.isoformat()
+    days, reach = instagram_rows(parse_bundle(raw))
+    assert [(d.date, d.columns["followers"]) for d in days] == [(NOV3, 830)]
+    assert [r.period_end for r in reach] == [NOV2]

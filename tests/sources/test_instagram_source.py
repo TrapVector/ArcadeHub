@@ -22,7 +22,8 @@ from tests.support.meta import IG_ID, PAGE_TOKEN, SYSTEM_TOKEN, fixture
 D = date.fromisoformat
 NOW = datetime(2026, 11, 4, 5, 0, tzinfo=UTC)  # the last complete Meta day is 2 November
 NOV2 = D("2026-11-02")
-FOLLOWERS_DAY = NOV2  # the day an incremental run records the follower count for
+# The 05:00 London run on 4 November reads the count at 21:00 on 3 November, Pacific time.
+FOLLOWERS_DAY = D("2026-11-03")
 
 
 def answers(label: str, path: str, params: Mapping[str, str]) -> dict[str, Any]:
@@ -96,7 +97,10 @@ def test_the_days_metrics_land_in_v_organic_daily(
         owner,
         "SELECT platform, date, views, interactions, profile_visits, link_clicks, followers,"
         " follows, metrics_json->>'views_from_ads' FROM v_organic_daily ORDER BY date",
-    ) == [("instagram", NOV2, 620, 25, None, 2, 830, 6, "160")]
+    ) == [
+        ("instagram", NOV2, 620, 25, None, 2, None, 6, "160"),
+        ("instagram", FOLLOWERS_DAY, None, None, None, None, 830, None, None),
+    ]
 
 
 def test_r4_1_daily_reach_is_stored_for_days_in_the_window(
@@ -124,7 +128,7 @@ def test_r1_1_re_running_leaves_row_counts_unchanged(
     _sync(conn, FakeGraphClient(quiet_follows))
     again = _sync(conn, FakeGraphClient(quiet_follows))
     assert (again.counts.inserted, again.counts.deleted) == (0, 0)
-    assert _rows(owner, "SELECT count(*) FROM fact_organic_daily") == [(1,)]
+    assert _rows(owner, "SELECT count(*) FROM fact_organic_daily") == [(2,)]
 
 
 def test_a_backfill_reads_no_follower_count_and_keeps_the_stored_one(
@@ -136,7 +140,10 @@ def test_a_backfill_reads_no_follower_count_and_keeps_the_stored_one(
     out = run_source(conn, FixedClock(NOW), instagram_source(backfill), "backfill", NOV2, NOV2)
     assert out.ok, out.error_summary
     assert all(c[1] != IG_ID for c in backfill.calls)
-    assert _rows(owner, "SELECT followers FROM v_organic_daily") == [(830,)]
+    assert _rows(owner, "SELECT date, followers FROM v_organic_daily ORDER BY date") == [
+        (NOV2, None),
+        (FOLLOWERS_DAY, 830),
+    ]
 
 
 def test_r1_5_rebuild_re_derives_the_rows_without_calling_meta(
@@ -145,10 +152,14 @@ def test_r1_5_rebuild_re_derives_the_rows_without_calling_meta(
     _sync(conn, FakeGraphClient(quiet_follows))
     owner.execute("DELETE FROM fact_organic_daily")
     offline = FakeGraphClient(answers, SyncError("meta_unreachable", "offline"))
-    out = run_source(conn, FixedClock(NOW), instagram_source(offline), "rebuild", NOV2, NOV2)
+    rebuild = instagram_source(offline)
+    out = run_source(conn, FixedClock(NOW), rebuild, "rebuild", NOV2, FOLLOWERS_DAY)
     assert out.ok, out.error_summary
     assert offline.calls == []
-    assert _rows(owner, "SELECT date, views, followers FROM v_organic_daily") == [(NOV2, 620, 830)]
+    assert _rows(owner, "SELECT date, views, followers FROM v_organic_daily ORDER BY date") == [
+        (NOV2, 620, None),
+        (FOLLOWERS_DAY, None, 830),
+    ]
 
 
 def test_a_page_with_no_instagram_account_fails_with_what_to_do(conn: psycopg.Connection) -> None:

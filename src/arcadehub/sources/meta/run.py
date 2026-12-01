@@ -42,6 +42,9 @@ class Fetched:
     account_id: str
     account_name: str | None
     responses: list[dict[str, Any]]
+    # The last date any response is for, when it's later than the range's last day: the
+    # day Instagram's follower count is read on, which isn't complete yet.
+    through: date | None = None
 
 
 @dataclass  # not frozen: the Source protocol's `name` is a plain attribute
@@ -69,11 +72,13 @@ class MetaOrganic:
 
     def _pull(self, ctx: SyncContext, first: date, last: date, *, incremental: bool) -> RunResult:
         fetched = self.fetch(ctx, first, last, incremental)
+        write_to = max(last, fetched.through or last)
         payload = {
             "mapping_version": MAPPING_VERSION,
             "account_id": fetched.account_id,
             "date_from": first.isoformat(),
             "date_to": last.isoformat(),
+            "through": write_to.isoformat(),
             "responses": fetched.responses,
         }
         payload_id = ctx.store_raw(
@@ -85,7 +90,7 @@ class MetaOrganic:
             META_TIME_ZONE, ctx.clock.now(),
         )  # fmt: skip
         counts = replace_organic(
-            ctx.conn, ctx.unit_id, self.name, fetched.account_id, first, last,
+            ctx.conn, ctx.unit_id, self.name, fetched.account_id, first, write_to,
             [Stored(d, payload_id) for d in days], [Stored(r, payload_id) for r in reach],
             ctx.run_id, carry_followers=payload_id if self.carry_followers else None,
         )  # fmt: skip

@@ -4,8 +4,10 @@ Per range (at most 30 days per chunk):
 - daily reach, as a time series, in one request;
 - for each day, bounded by that day's Pacific midnights: the plain totals, the totals split
   by media_product_type (to keep the part from ads), and follows and unfollows;
-- on incremental runs only, the account's follower count, recorded for the window's last
-  day. The API keeps no daily history of it, so backfilled days have none.
+- on incremental runs only, the account's follower count, recorded for the Meta day it's
+  read on: the day after the window, read at about 21:00 Pacific time by the 05:00 London
+  run. That day's other metrics come with the next run. The API keeps no daily history of
+  the count, so backfilled days have none.
 
 The account is the one linked to the Page the token sees (sources.meta.accounts).
 """
@@ -82,14 +84,20 @@ def instagram_source(client: GraphClient) -> MetaOrganic:
             day += timedelta(days=1)
 
         name = None
+        read_on = last + timedelta(days=1)
         if incremental:
             fields = {"fields": f"{IG_FOLLOWERS_FIELD},username"}
             user = client.get("Instagram account", accounts.instagram_id, fields)
             name = user.pop("username", None)
             responses.append(
                 {"kind": "followers", "request": _request(accounts.instagram_id, fields),
-                 "date": last.isoformat(), "body": user}
+                 "date": read_on.isoformat(), "body": user}
             )  # fmt: skip
-        return Fetched(accounts.instagram_id, name if isinstance(name, str) else None, responses)
+        return Fetched(
+            accounts.instagram_id,
+            name if isinstance(name, str) else None,
+            responses,
+            read_on if incremental else None,
+        )
 
     return MetaOrganic(NAME, CHUNK_DAYS, fetch, instagram_rows, carry_followers=True)

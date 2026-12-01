@@ -117,7 +117,8 @@ class Bundle(_Model):
     mapping_version: int
     account_id: str
     date_from: date
-    date_to: date
+    date_to: date  # the last day of the metrics and reach
+    through: date | None = None  # later, if a follower count was read on a later day
     responses: list[BundleResponse]
 
 
@@ -202,7 +203,12 @@ def _in(d: date, bundle: Bundle) -> bool:
 
 
 def _days(days: dict[date, _Day], bundle: Bundle) -> list[OrganicDay]:
-    return [d.build(day) for day, d in sorted(days.items()) if not d.empty and _in(day, bundle)]
+    last = max(bundle.date_to, bundle.through or bundle.date_to)
+    return [
+        d.build(day)
+        for day, d in sorted(days.items())
+        if not d.empty and bundle.date_from <= day <= last
+    ]
 
 
 # --- Facebook Page --------------------------------------------------------------------------
