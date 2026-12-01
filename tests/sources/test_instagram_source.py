@@ -4,6 +4,7 @@ Spec R1.1, R1.2 (trailing window), R1.5 (rebuild), R4.1 (daily reach), R4.3 (pro
 null), and the follower count read only on incremental runs.
 """
 
+import json
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -190,3 +191,11 @@ def test_r1_5_rebuild_keeps_a_follower_count_that_later_payloads_lack(
     out = run_source(conn, FixedClock(NOW), instagram_source(offline), "rebuild", day, day)
     assert out.ok, out.error_summary
     assert _rows(owner, "SELECT date, followers FROM v_organic_daily") == [(day, 830)]
+
+
+def test_no_token_is_ever_stored(conn: psycopg.Connection, owner: psycopg.Connection) -> None:
+    _sync(conn, FakeGraphClient(quiet_follows))
+    stored = json.dumps(_rows(owner, "SELECT request, payload::text FROM raw_payload"))
+    assert SYSTEM_TOKEN not in stored
+    assert PAGE_TOKEN not in stored
+    assert "paging" not in stored

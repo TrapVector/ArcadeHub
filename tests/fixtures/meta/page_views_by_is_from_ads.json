@@ -27,5 +27,9 @@
         }
       ]
     }
-  ]
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v27.0/111/insights?access_token=PAGE-TOKEN-SYNTHETIC&since=1",
+    "next": "https://graph.facebook.com/v27.0/111/insights?access_token=PAGE-TOKEN-SYNTHETIC&until=2"
+  }
 }

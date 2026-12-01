@@ -108,6 +108,8 @@ def test_r1_1_re_running_leaves_row_counts_unchanged(
 
 
 def test_no_token_is_ever_stored(conn: psycopg.Connection, owner: psycopg.Connection) -> None:
+    # The insights fixtures carry paging links holding the Page's token, as Meta's do.
+    assert PAGE_TOKEN in json.dumps(fixture("page_daily"))
     run_source(conn, FixedClock(NOW), meta_page_source(FakeGraphClient(answers)), "incremental")
     (stored,) = _rows(owner, "SELECT request, payload::text FROM raw_payload")
     text = json.dumps(stored)
