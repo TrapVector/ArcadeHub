@@ -586,3 +586,10 @@ Format:
   - Jeff runs the first real bookings import after deploy; the O21 time-zone check follows it.
 - **Who:** Jeff (answers); Claude (record)
 - **Revisit if:** —
+
+## 2026-12-01 — Task 6b: "How did you hear about us?" kept (O20)
+- **Context:** Jeff wants the answer kept as a check on marketing conversions. It's a multiple-choice question in Beyonk with the options Google, Local, Facebook, Instagram and Friend, probably on every experience (not certain).
+- **Decision:** the import finds the question by its text in any `global_question_<n>` or `experience_question_<n>` column, and stores `heard_about`: the ticked options in that list's order, or `other` if any answer isn't one of them, or null when unanswered. No answer text beyond the option names is stored, so a free-text answer can't carry personal data (R9.1). Column name agreed by Jeff. Contract v1.1 DRAFT and schema v1.3 DRAFT; the column is added in migration 0003, which hasn't been applied anywhere yet.
+- **Alternatives:** keeping the answer text (may be personal); keyword mapping of free text (not needed: the options are fixed).
+- **Who:** Jeff (options, name, keep it); Claude (rule)
+- **Revisit if:** the options change in Beyonk (new ones show as `other`); some experiences turn out not to ask it (their bookings show null).

@@ -17,6 +17,7 @@ from arcadehub.core.imports import Booking, ImportRange, InvalidImportError, pro
 from arcadehub.sources.beyonk_bookings_csv.parse import (
     FORMAT,
     PERSONAL,
+    heard_about,
     is_ticket_column,
     parse,
     parse_addons,
@@ -402,3 +403,50 @@ def test_rule_10_the_largest_add_on_count_the_store_holds_is_accepted() -> None:
     data = edit(2, "addons", "Synthetic Drink: 2147483647")
     line = next(ln for ln in parse(data, WEEK).lines if ln.kind == "addon")
     assert line.quantity == 2147483647
+
+
+# --- O20: "Where did you hear about us?" ---------------------------------------------------
+
+
+def test_o20_the_fixture_keeps_only_option_names_or_other() -> None:
+    answers = {b.booking_reference: b.heard_about for b in parse(FIXTURE, WEEK).bookings}
+    assert answers == {
+        "syn001": "other",  # a free-text answer naming a person
+        "syn002": "Local",
+        "syn003": "Google",  # any case in the file
+        "syn005": None,  # not answered
+        "syn006": "Instagram, Friend",  # several, in the options' order
+    }
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({"global_question_1": "Where did you hear about us?: Facebook"}, "Facebook"),
+        ({"experience_question_3": "where did you hear about us? : instagram"}, "Instagram"),
+        ({"global_question_2": "Where did you hear about us?: Friend, Google"}, "Google, Friend"),
+        ({"global_question_1": "Where did you hear about us?: Google, a poster"}, "other"),
+        ({"global_question_1": "Where did you hear about us?: "}, None),
+        ({"global_question_1": "Child's name: Facebook"}, None),  # another question
+        ({"notes": "Where did you hear about us?: Google"}, None),  # not a question column
+        ({}, None),
+        (
+            {
+                "experience_question_1": "Child's name: Test Child",
+                "global_question_1": "Where did you hear about us?: Local",
+            },
+            "Local",
+        ),
+    ],
+)
+def test_o20_heard_about_reads_only_the_question_and_its_options(
+    values: dict[str, str], expected: str | None
+) -> None:
+    assert heard_about(values) == expected
+
+
+def test_o20_r9_1_only_the_option_reaches_the_raw_copy() -> None:
+    raw = {r["booking_id"]: r for r in parse(FIXTURE, WEEK).raw.rows}
+    assert raw["syn006"]["heard_about"] == "Instagram, Friend"
+    assert raw["syn001"]["heard_about"] == "other"
+    assert "A friend" not in json.dumps(list(raw.values()))

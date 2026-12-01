@@ -53,6 +53,7 @@ CREATE TABLE fact_booking (
     beyonk_fee_gbp numeric(12, 2),
     processing_fee_gbp numeric(12, 2),
     net_revenue_gbp numeric(12, 2),
+    heard_about text,
     extra_json jsonb NOT NULL DEFAULT '{}',
     sync_run_id bigint NOT NULL REFERENCES sync_log,
     raw_payload_id bigint NOT NULL REFERENCES raw_payload,
@@ -117,7 +118,8 @@ SELECT
     b.session_at, b.session_end_at, b.session_date, b.cancelled, b.channel, b.paid_at_till,
     b.experience_id, b.experience_name, b.ticket_count, b.attendee_count,
     b.recorded_attendees, b.has_voucher, b.payment_gbp, b.refunds_gbp, b.balance_gbp,
-    b.customer_booking_fee_gbp, b.beyonk_fee_gbp, b.processing_fee_gbp, b.net_revenue_gbp
+    b.customer_booking_fee_gbp, b.beyonk_fee_gbp, b.processing_fee_gbp, b.net_revenue_gbp,
+    b.heard_about
 FROM fact_booking b
 JOIN dim_source s USING (source);
 

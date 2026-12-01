@@ -331,3 +331,21 @@ def test_o19_paid_at_till_follows_the_channel(db: psycopg.Connection) -> None:
         "syn005": True,
         "syn006": False,
     }
+
+
+# --- O20: heard_about -------------------------------------------------------------------------
+
+
+def test_o20_bookings_by_where_they_heard_about_us(db: psycopg.Connection) -> None:
+    import_bookings(db)
+    as_reader(db)
+    rows = db.execute(
+        "SELECT heard_about, count(*) FROM v_bookings GROUP BY 1 ORDER BY 1 NULLS LAST"
+    ).fetchall()
+    assert rows == [
+        ("Google", 1),
+        ("Instagram, Friend", 1),
+        ("Local", 1),
+        ("other", 1),
+        (None, 1),
+    ]

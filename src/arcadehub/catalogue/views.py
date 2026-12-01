@@ -123,6 +123,9 @@ _BOOKING_MEANINGS: Final[dict[str, str]] = {
     "fact_booking.processing_fee_gbp": "The card processing fee, including VAT.",
     "fact_booking.net_revenue_gbp": "Payment less Beyonk's and the card processor's fees, "
     "still including VAT.",
+    "fact_booking.heard_about": 'The customer\'s answer to "Where did you hear about us?": '
+    "Google, Local, Facebook, Instagram or Friend, several separated by commas, or other for "
+    "any other answer. Empty when not asked or not answered.",
     "fact_booking_item.booking_reference": "The booking the line belongs to, in fact_booking.",
     "fact_booking_item.line_no": "1, 2, …: ticket types in the export's column order, "
     "then add-ons in the order listed.",
@@ -902,6 +905,7 @@ VIEWS: tuple[ViewDef, ...] = (
             _booking_column("beyonk_fee_gbp", "numeric(12,2)", "GBP inc-VAT"),
             _booking_column("processing_fee_gbp", "numeric(12,2)", "GBP inc-VAT"),
             _booking_column("net_revenue_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("heard_about", "text", "text"),
         ),
     ),
     ViewDef(

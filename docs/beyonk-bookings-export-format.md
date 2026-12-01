@@ -1,6 +1,6 @@
 # Beyonk bookings export format
 
-**Version:** v1 (agreed 2026-12-01)
+**Version:** v1.1 DRAFT (v1 agreed 2026-12-01)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -68,7 +68,7 @@ The first line is the header. Every column in the table must be there, once, in 
 | `customer_address` | text | no | **Personal.** | dropped before anything is stored |
 | `customer_postcode` | text | no | **Personal.** | dropped before anything is stored |
 | `marketing_consent` | text | no | **Personal.** | dropped before anything is stored |
-| `experience_question_<n>`, `global_question_<n>` | text | no, any number of them | A customer's answers to booking questions. **Free text, may be personal.** | dropped before anything is stored (spec O20) |
+| `experience_question_<n>`, `global_question_<n>` | text | no, any number of them | A customer's answers to booking questions, each as `<question>: <answer>`. **Free text, may be personal.** | dropped before anything is stored, except the answer to "Where did you hear about us?", kept as `heard_about` (below, spec O20) |
 | any other column | count | no | A ticket type: how many the booking has. The column's name is the ticket's name. Untrusted text. | one `fact_booking_item` row per ticket type above zero, `kind` `ticket` |
 
 **Money** is a decimal with at most 2 places, at most 10 digits before the point and an optional leading minus, for example `110.07`, `-4.5`, `0`. An empty money field is stored as null.
@@ -77,9 +77,11 @@ The first line is the header. Every column in the table must be there, once, in 
 
 **Add-on list** is `Name: count`, separated by `, `, for example `Hot Dog: 2, Slush, Large: 1`. A name may hold commas: it ends at the first `: ` that is followed by a count and then `, ` or the end of the cell. Each count is a whole number, zero or more.
 
+**Where did you hear about us?** The first question column whose question is `Where did you hear about us?` (any case) gives `heard_about`: one of `Google`, `Local`, `Facebook`, `Instagram` or `Friend` (any case in the file); several ticked options, in that order, separated by `, `; `other` when any answer isn't one of them; empty when no column asks it or it wasn't answered. No other text from the answer is kept. These are the question's options in Beyonk (Jeff, 2026-12-01); a new option is stored as `other` until this doc and the import are updated.
+
 **Lines.** A booking's `fact_booking_item` rows are its ticket types above zero, in the header's order, then its add-ons, in the list's order, numbered 1, 2, … in that order. Neither has a price in the export, so lines have a quantity and no amount.
 
-`extra_json` holds the non-empty values of the columns marked so above, by column name. The raw copy (`raw_payload`) holds every row of the file as received, minus the columns dropped above, with `has_voucher` in place of `voucher_code` (spec R9.1).
+`extra_json` holds the non-empty values of the columns marked so above, by column name. The raw copy (`raw_payload`) holds every row of the file as received, minus the columns dropped above, with `has_voucher` in place of `voucher_code` and `heard_about` in place of the question columns (spec R9.1).
 
 ## Validation rules
 
@@ -123,3 +125,4 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 
 - DRAFT — 2026-12-01 — first draft, from the real export's header row and Jeff's notes (M1 task 6b).
 - v1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
+- v1.1 DRAFT — 2026-12-01 — the answer to "Where did you hear about us?" kept as `heard_about`, limited to its options (spec O20).

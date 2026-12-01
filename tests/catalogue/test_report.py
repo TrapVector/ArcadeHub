@@ -69,7 +69,7 @@ def test_catalogue_has_three_named_sections_each_in_the_result_format() -> None:
 
 def test_the_section_line_comes_straight_after_fresh() -> None:
     lines = catalogue_text(STATUSES, ZONES).split("\n")
-    assert lines[:3] == ["# rows=204 truncated=false", "# fresh: none", "# section: views"]
+    assert lines[:3] == ["# rows=205 truncated=false", "# fresh: none", "# section: views"]
 
 
 def test_views_section_lists_every_view_column_with_its_grain_and_definition() -> None:

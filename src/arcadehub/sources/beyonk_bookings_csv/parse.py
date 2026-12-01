@@ -92,8 +92,14 @@ PERSONAL = (
 )
 # Answers to booking questions: free text, may be personal (spec O20).
 QUESTION = re.compile(r"(?:experience|global)_question_\d+")
+# The one question whose answer is kept (spec O20), as heard_about: only its listed
+# options, in this order, or "other". A cell holds "<question>: <answer>".
+HEARD_ABOUT_QUESTION = "where did you hear about us?"
+HEARD_ABOUT_OPTIONS = ("Google", "Local", "Facebook", "Instagram", "Friend")
+HEARD_ABOUT_OTHER = "other"
 EXTRA = ("via", "beyonk_vat", "payment_provider_fee", "timeslot")
 VOUCHER_FLAG = "has_voucher"
+HEARD_ABOUT = "heard_about"
 EMPTY = "-"  # Beyonk's mark for an empty cell
 PAID_AT_TILL = "external"
 
@@ -135,6 +141,29 @@ class BookingRow(BaseModel):
 def is_ticket_column(column: str) -> bool:
     """Any column the format doesn't name, and that isn't a question, is a ticket type."""
     return column not in FORMAT.columns and not QUESTION.fullmatch(column)
+
+
+def heard_about(values: dict[str, str]) -> str | None:
+    """The row's answer to "Where did you hear about us?" (spec O20), from whichever question
+    column asks it, or None when no column does or it wasn't answered.
+
+    Only the listed options are kept. Several ticked options are listed in the options'
+    order, separated by ", ". Any other answer is "other", so no free text is stored (R9.1).
+    """
+    for column, cell in values.items():
+        if not QUESTION.fullmatch(column):
+            continue
+        question, sep, answer = cell.partition(":")
+        if not sep or question.strip().lower() != HEARD_ABOUT_QUESTION:
+            continue
+        picked = {part.strip().lower() for part in answer.split(",")} - {"", "-"}
+        if not picked:
+            return None
+        known = {o.lower(): o for o in HEARD_ABOUT_OPTIONS}
+        if not picked <= set(known):
+            return HEARD_ABOUT_OTHER
+        return ", ".join(o for o in HEARD_ABOUT_OPTIONS if o.lower() in picked)
+    return None
 
 
 def parse_addons(text: str) -> list[tuple[str, int]]:
@@ -222,6 +251,7 @@ def parse(data: bytes, rng: ImportRange) -> ParsedBookings:
                 beyonk_fee_gbp=row.beyonk_fee_inc_vat,
                 processing_fee_gbp=row.processing_fee_inc_vat,
                 net_revenue_gbp=row.net_revenue,
+                heard_about=heard_about(record.values),
                 extra=non_empty(record.values, EXTRA),
             )
         )
@@ -262,12 +292,14 @@ def _without_dashes(record: CsvRecord) -> CsvRecord:
 
 
 def _raw(values: dict[str, str]) -> dict[str, object]:
-    """The row minus personal and question columns, with the voucher flag (spec R9.1).
+    """The row minus personal and question columns, with the voucher flag and heard_about
+    in their place (spec R9.1, O20).
 
     Changes the record in place rather than copying it, to keep a long import's memory down.
     """
     row: dict[str, object] = values  # type: ignore[assignment]
     row[VOUCHER_FLAG] = bool(values.get("voucher_code", "").strip())
+    row[HEARD_ABOUT] = heard_about(values)
     for column in [c for c in values if c in PERSONAL or QUESTION.fullmatch(c)]:
         row.pop(column, None)
     return row

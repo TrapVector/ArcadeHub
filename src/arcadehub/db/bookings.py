@@ -43,6 +43,7 @@ _COLUMNS = (
     "beyonk_fee_gbp",
     "processing_fee_gbp",
     "net_revenue_gbp",
+    "heard_about",
     "extra_json",
 )
 
@@ -133,6 +134,7 @@ def _values(b: Booking) -> tuple[object, ...]:
         b.beyonk_fee_gbp,
         b.processing_fee_gbp,
         b.net_revenue_gbp,
+        b.heard_about,
         Jsonb(b.extra),
     )
 

@@ -492,6 +492,7 @@ class Booking:
     beyonk_fee_gbp: Decimal | None
     processing_fee_gbp: Decimal | None
     net_revenue_gbp: Decimal | None
+    heard_about: str | None
     extra: dict[str, Any]
 
     @property
