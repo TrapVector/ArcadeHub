@@ -24,7 +24,7 @@ UNIT_ID = "hemel"
 # Generous: a first import can be months of rows. Cloud Run's request limit is longer.
 IMPORT_STATEMENT_TIMEOUT_S = 120
 _LOCK_BASE = 6_000_000  # advisory lock key per source: _LOCK_BASE + a small number
-_LOCKS = {"beyonk": 1, "sumup": 2}
+_LOCKS = {"beyonk": 1, "sumup": 2, "beyonk_bookings": 3}
 
 
 @contextmanager
@@ -51,9 +51,9 @@ def ingest_session(
 def write_import(conn: psycopg.Connection, parsed: ParsedImport, *, now: datetime) -> ImportResult:
     """Replace the import's range with the file's rows, and record the run (R1.6)."""
     rng, source = parsed.range, parsed.source
-    conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_BASE + _LOCKS[source],))
-    run_id = _start_run(conn, source, rng, now)
-    raw_ids = [_store_raw(conn, source, run_id, now, f.label, f.rows, rng) for f in parsed.raw]
+    lock_source(conn, source)
+    run_id = start_run(conn, source, rng, now)
+    raw_ids = [store_raw(conn, source, run_id, now, f.label, f.rows, rng) for f in parsed.raw]
     takings_raw = raw_ids[0]
     lines_raw = raw_ids[-1]
 
@@ -61,10 +61,7 @@ def write_import(conn: psycopg.Connection, parsed: ParsedImport, *, now: datetim
     days = {t.business_date for t in takings} | {
         t.original_business_date for t in takings if t.original_business_date is not None
     }
-    ensure_calendar(conn, calendar_rows(UNIT_ID, rng.date_from, rng.date_to, {}))
-    for day in sorted(days):
-        if not rng.date_from <= day <= rng.date_to:
-            ensure_calendar(conn, calendar_rows(UNIT_ID, day, day, {}))
+    ensure_days(conn, rng, days)
 
     ids = [t.transaction_id for t in takings]
     removed = _remove_missing(conn, source, rng, ids)
@@ -84,12 +81,29 @@ def write_import(conn: psycopg.Connection, parsed: ParsedImport, *, now: datetim
         trimmed=parsed.trimmed,
         lines=lines,
     )
+    finish_run(conn, run_id, result, now)
+    return result
+
+
+def lock_source(conn: psycopg.Connection, source: str) -> None:
+    """Imports of the same source wait for each other, so replacements don't interleave."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_BASE + _LOCKS[source],))
+
+
+def finish_run(conn: psycopg.Connection, run_id: int, result: ImportResult, now: datetime) -> None:
     conn.execute(
         "UPDATE sync_log SET finished_at = %s, status = 'success', rows_inserted = %s,"
         " rows_updated = %s, rows_deleted = %s WHERE sync_run_id = %s",
         (now, result.new, result.replaced, result.removed, run_id),
     )
-    return result
+
+
+def ensure_days(conn: psycopg.Connection, rng: ImportRange, days: set[date]) -> None:
+    """R6.2: calendar rows for the range and for any other day a row needs."""
+    ensure_calendar(conn, calendar_rows(UNIT_ID, rng.date_from, rng.date_to, {}))
+    for day in sorted(days):
+        if not rng.date_from <= day <= rng.date_to:
+            ensure_calendar(conn, calendar_rows(UNIT_ID, day, day, {}))
 
 
 def record_failed_import(
@@ -110,7 +124,7 @@ def record_failed_import(
     )
 
 
-def _start_run(conn: psycopg.Connection, source: str, rng: ImportRange, now: datetime) -> int:
+def start_run(conn: psycopg.Connection, source: str, rng: ImportRange, now: datetime) -> int:
     row = conn.execute(
         "INSERT INTO sync_log (unit_id, source, run_kind, started_at, date_from, date_to, status)"
         " VALUES (%s, %s, 'import', %s, %s, %s, 'running') RETURNING sync_run_id",
@@ -120,7 +134,7 @@ def _start_run(conn: psycopg.Connection, source: str, rng: ImportRange, now: dat
     return int(row[0])
 
 
-def _store_raw(
+def store_raw(
     conn: psycopg.Connection,
     source: str,
     run_id: int,
@@ -200,8 +214,8 @@ _UPSERT = """
 INSERT INTO fact_takings (
     unit_id, source, transaction_id, kind, sold_at, business_date, original_business_date,
     item_name, quantity, amount_net_gbp, amount_gross_gbp, fees_gbp, extra_json,
-    sync_run_id, raw_payload_id
-) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    booking_reference, booking_provider, sync_run_id, raw_payload_id
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (source, transaction_id) DO UPDATE SET
     kind = EXCLUDED.kind,
     sold_at = EXCLUDED.sold_at,
@@ -213,17 +227,20 @@ ON CONFLICT (source, transaction_id) DO UPDATE SET
     amount_gross_gbp = EXCLUDED.amount_gross_gbp,
     fees_gbp = EXCLUDED.fees_gbp,
     extra_json = EXCLUDED.extra_json,
+    booking_reference = EXCLUDED.booking_reference,
+    booking_provider = EXCLUDED.booking_provider,
     sync_run_id = EXCLUDED.sync_run_id,
     raw_payload_id = EXCLUDED.raw_payload_id
 WHERE (
     fact_takings.kind, fact_takings.sold_at, fact_takings.business_date,
     fact_takings.original_business_date, fact_takings.item_name, fact_takings.quantity,
     fact_takings.amount_net_gbp, fact_takings.amount_gross_gbp, fact_takings.fees_gbp,
-    fact_takings.extra_json
+    fact_takings.extra_json, fact_takings.booking_reference, fact_takings.booking_provider
 ) IS DISTINCT FROM (
     EXCLUDED.kind, EXCLUDED.sold_at, EXCLUDED.business_date, EXCLUDED.original_business_date,
     EXCLUDED.item_name, EXCLUDED.quantity, EXCLUDED.amount_net_gbp, EXCLUDED.amount_gross_gbp,
-    EXCLUDED.fees_gbp, EXCLUDED.extra_json
+    EXCLUDED.fees_gbp, EXCLUDED.extra_json, EXCLUDED.booking_reference,
+    EXCLUDED.booking_provider
 )
 RETURNING (xmax = 0) AS inserted
 """
@@ -252,6 +269,8 @@ def _upsert(
                     t.amount_gross_gbp,
                     t.fees_gbp,
                     Jsonb(t.extra),
+                    t.booking_reference,
+                    t.booking_provider,
                     run_id,
                     raw_id,
                 )

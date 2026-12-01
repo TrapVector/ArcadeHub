@@ -38,7 +38,7 @@ def test_query_result_truncates_with_freshness_caveats_and_money(reader_url: str
     lines = text.splitlines()
     assert lines[:2] == [
         "# rows=3 truncated=true total_rows=23",
-        "# fresh: beyonk=never; sumup=2026-11-24T09:12:00Z",
+        "# fresh: beyonk=never; beyonk_bookings=never; sumup=2026-11-24T09:12:00Z",
     ]
     assert lines[-4:] == [
         "business_date,net_gbp",

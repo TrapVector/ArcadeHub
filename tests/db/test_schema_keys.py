@@ -152,6 +152,7 @@ VALUE_LISTS = {
     ("sync_log", "run_kind"): {"incremental", "backfill", "rebuild", "import", "webhook", "poll"},
     ("fact_reach_period", "level"): {"account", "campaign", "ad_group", "ad"},
     ("fact_takings", "kind"): {"sale", "refund"},
+    ("fact_booking_item", "kind"): {"ticket", "addon"},
     ("dim_source", "kind"): {"api", "import", "webhook", "reference"},
 }
 

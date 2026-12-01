@@ -259,6 +259,8 @@ def parse(sales: bytes, items: bytes, rng: ImportRange) -> ParsedImport:
                 amount_gross_gbp=row.total,
                 fees_gbp=None,
                 extra=extra,
+                booking_reference=_cell(record, "Booking Reference"),
+                booking_provider=_cell(record, "Booking Provider"),
             )
         )
         kept.add(row.sale_id)
@@ -336,3 +338,8 @@ def _raw(values: dict[str, str], personal: tuple[str, ...]) -> dict[str, object]
     for column in personal:
         row.pop(column, None)
     return row
+
+
+def _cell(record: CsvRecord, column: str) -> str | None:
+    """A cell's value, as extra_json holds it, or None when it's empty."""
+    return record.values.get(column, "").strip() or None

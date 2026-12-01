@@ -242,7 +242,7 @@ def test_query_truncates_and_reports_the_total(server_url: str) -> None:
     assert not is_error
     parsed = parse_result(text, free_text=["item_name"])  # rules 2, 3 and 4
     assert (parsed.rows, parsed.truncated, parsed.total_rows) == (4, True, TAKINGS_ROWS)
-    assert parsed.fresh == "beyonk=never; sumup=2026-11-24T09:12:00Z"
+    assert parsed.fresh == "beyonk=never; beyonk_bookings=never; sumup=2026-11-24T09:12:00Z"
     assert parsed.data[0] == ["T0000", "Synthetic arcade card", "10.00"]
 
 

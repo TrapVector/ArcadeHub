@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** v1.1 DRAFT (v1 agreed 2026-11-29)
+**Version:** v1.3 (agreed 2026-12-01; v1 agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -260,7 +260,7 @@ Grain: one row per item per capture. Daily for 28 days after publishing (R4.5); 
 Unique on source, content, method and `captured_at`; at most one `daily` row per item per `snapshot_date`, and one `webhook` row per story.
 
 ### `fact_takings`
-Grain: one row per till sale or booking, refund included, identified by the source's own ID (R5.2). Written by `/import` from the formats in `docs/sumup-export-format.md` and `docs/beyonk-export-format.md`.
+Grain: one row per till sale or booking payment, refund included, identified by the source's own ID (R5.2). Written by `/import` from the formats in `docs/sumup-export-format.md` and `docs/beyonk-export-format.md`.
 
 | Column | Type | Null | Meaning |
 | :- | :- | :- | :- |
@@ -269,8 +269,6 @@ Grain: one row per till sale or booking, refund included, identified by the sour
 | `kind` | text | no | `sale` or `refund`. |
 | `sold_at` | timestamptz | no | When it was paid (or refunded). |
 | `business_date` | date | no | `sold_at` as a Europe/London date (R2.5). For a refund, the refund's own date (R5.7). |
-| `session_at` | timestamptz | yes | Bookings only: when the visit is. Empty until Beyonk's bookings export is imported (task 6b). |
-| `session_date` | date | yes | `session_at` as a Europe/London date (R2.5). |
 | `original_business_date` | date | yes | Refunds only, when the export gives it: the business date of the sale it refunds (R5.7). |
 | `item_name` | text | yes | **U** Bookings: what was bought, as Beyonk names it. Null for till sales: their products are listed per line. |
 | `quantity` | integer | yes | Items or tickets in the transaction. |
@@ -278,10 +276,12 @@ Grain: one row per till sale or booking, refund included, identified by the sour
 | `amount_gross_gbp` | numeric(12,2) | yes | Amount including VAT, when the export gives it. Negative for a refund. |
 | `extra_json` | jsonb | no | Other non-personal columns from the export, by name, and the till's `order_note_mentions_refund` flag. |
 | `fees_gbp` | numeric(12,2) | yes | Bookings only: the fees Beyonk and the card processor kept, including VAT. |
+| `booking_reference` | text | yes | The booking the row is for: for a booking payment, Beyonk's reference from the end of `item_name`; for a till sale, SumUp's `Booking Reference`. Empty when there's none. |
+| `booking_provider` | text | yes | Till sales only: SumUp's `Booking Provider`, when the sale was linked to a booking. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
 ### `fact_takings_item`
-Grain: one row per line of a till sale (Beyonk's lines arrive with task 6b). Primary key: `source`, `transaction_id`, `line_no`. A sale's lines are replaced whenever the sale is imported, and go when it goes.
+Grain: one row per line of a till sale (a booking's tickets and add-ons are in `fact_booking_item`). Primary key: `source`, `transaction_id`, `line_no`. A sale's lines are replaced whenever the sale is imported, and go when it goes.
 
 | Column | Type | Null | Meaning |
 | :- | :- | :- | :- |
@@ -297,6 +297,51 @@ Grain: one row per line of a till sale (Beyonk's lines arrive with task 6b). Pri
 | `vat_gbp` | numeric(12,2) | yes | VAT on the line. Negative for a refund. |
 | `amount_gross_gbp` | numeric(12,2) | yes | Line amount including VAT. Negative for a refund. |
 | `extra_json` | jsonb | no | Other non-personal columns from the export, by name, and the `item_note_mentions_party` flag. |
+| `sync_run_id`, `raw_payload_id` | bigint | no | |
+
+### `fact_booking`
+Grain: one row per Beyonk booking, cancelled or not, paid on Beyonk or at the till (R5.3, R5.7, O19). Written by `/import` from `docs/beyonk-bookings-export-format.md`. Charges and refunds in `fact_takings` take their session from here, through `booking_reference`.
+
+| Column | Type | Null | Meaning |
+| :- | :- | :- | :- |
+| `unit_id`, `source` | text | no | `source` is `beyonk_bookings`. |
+| `booking_reference` | text | no | Beyonk's booking reference. Primary key with `source`. Charges and refunds carry it too. |
+| `sold_at` | timestamptz | no | When the booking was made. |
+| `business_date` | date | no | `sold_at` as a Europe/London date (R2.5). |
+| `session_at` | timestamptz | yes | When the session starts. Empty when Beyonk gives only its date. |
+| `session_end_at` | timestamptz | yes | When the session ends. |
+| `session_date` | date | no | The session's Europe/London date (R5.3). |
+| `cancelled` | boolean | no | True when the booking was cancelled (R5.7). |
+| `channel` | text | no | How the booking was made, as Beyonk records it, for example `booking_system`. `external` is a booking entered by staff and paid at the till. |
+| `paid_at_till` | boolean | no | True when `channel` is `external`: the booking's money is in the till's takings, not Beyonk's (R5.6). |
+| `experience_id` | text | yes | Beyonk's ID for what was booked. |
+| `experience_name` | text | yes | **U** What was booked, as Beyonk names it. |
+| `ticket_count` | integer | yes | Tickets in the booking. |
+| `attendee_count` | integer | yes | People the booking is for. |
+| `recorded_attendees` | integer | yes | People checked in. |
+| `has_voucher` | boolean | no | True when a voucher code was used. The code isn't kept. |
+| `payment_gbp` | numeric(12,2) | yes | What the customer paid on Beyonk, including VAT. |
+| `refunds_gbp` | numeric(12,2) | yes | What was paid back, as Beyonk shows it. |
+| `balance_gbp` | numeric(12,2) | yes | Payment less refunds, as Beyonk shows it. |
+| `customer_booking_fee_gbp` | numeric(12,2) | yes | The booking fee the customer paid, as Beyonk shows it. |
+| `beyonk_fee_gbp` | numeric(12,2) | yes | Beyonk's fee, including VAT. |
+| `processing_fee_gbp` | numeric(12,2) | yes | The card processing fee, including VAT. |
+| `net_revenue_gbp` | numeric(12,2) | yes | Payment less Beyonk's and the card processor's fees, still including VAT (R3.4). |
+| `heard_about` | text | yes | The customer's answer to "Where did you hear about us?": Google, Local, Facebook, Instagram or Friend, several separated by commas, or other for any other answer. Empty when not asked or not answered. |
+| `extra_json` | jsonb | no | Other non-personal columns from the export, by name. |
+| `sync_run_id`, `raw_payload_id` | bigint | no | |
+
+### `fact_booking_item`
+Grain: one row per ticket type or add-on in a booking. Primary key: `source`, `booking_reference`, `line_no`. A booking's lines are replaced whenever it's imported, and go when it goes. The export gives no prices for them.
+
+| Column | Type | Null | Meaning |
+| :- | :- | :- | :- |
+| `unit_id`, `source` | text | no | |
+| `booking_reference` | text | no | The booking the line belongs to, in `fact_booking`. |
+| `line_no` | integer | no | 1, 2, …: ticket types in the export's column order, then add-ons in the order listed. |
+| `kind` | text | no | `ticket` or `addon`. |
+| `item_name` | text | no | **U** The ticket type or add-on, as Beyonk names it. |
+| `quantity` | integer | no | How many of it the booking has. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
 ### `annotations`
@@ -337,8 +382,10 @@ The only things Claude can read. Each is a plain projection of the tables above,
 | `v_organic_daily` | unit, source, account, date | `unit_id`, `source`, `platform`, `account_id`, `date`, `views`, `interactions`, `profile_visits`, `link_clicks`, `followers`, `follows`, `metrics_json`, `below_threshold` |
 | `v_content` | item | `unit_id`, `source`, `platform`, `account_id`, `content_id`, `content_type`, `published_at`, `published_date`, `permalink`, `caption` **U**, `captured_at`, `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `profile_visits`, `follows`, `metrics_json`, `below_threshold` |
 | `v_content_snapshots` | item, capture | `unit_id`, `source`, `platform`, `content_id`, `content_type`, `capture_method`, `captured_at`, `snapshot_date`, `days_since_published`, `is_final`, `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `profile_visits`, `follows`, `metrics_json`, `below_threshold` |
-| `v_takings` | transaction | `unit_id`, `source`, `platform`, `transaction_id`, `kind`, `sold_at`, `business_date`, `session_at`, `session_date`, `original_business_date`, `item_name` **U**, `quantity`, `amount_net_gbp`, `amount_gross_gbp`, `fees_gbp` |
-| `v_takings_items` | line | `unit_id`, `source`, `platform`, `transaction_id`, `line_no`, `kind`, `sold_at`, `business_date`, `product_id`, `item_name` **U**, `category` **U**, `quantity`, `vat_rate`, `amount_net_gbp`, `vat_gbp`, `amount_gross_gbp` |
+| `v_takings` | transaction | `unit_id`, `source`, `platform`, `transaction_id`, `kind`, `sold_at`, `business_date`, `session_at`, `session_date` (both from the booking with the same `booking_reference`), `original_business_date`, `item_name` **U**, `quantity`, `amount_net_gbp`, `amount_gross_gbp`, `fees_gbp`, `booking_provider`, `booking_reference`, `mentions_party` (till sales: true when any line's notes mention a party) |
+| `v_takings_items` | line | `unit_id`, `source`, `platform`, `transaction_id`, `line_no`, `kind`, `sold_at`, `business_date`, `product_id`, `item_name` **U**, `category` **U**, `quantity`, `vat_rate`, `amount_net_gbp`, `vat_gbp`, `amount_gross_gbp`, `item_note_mentions_party` |
+| `v_bookings` | booking | `unit_id`, `source`, `platform`, `booking_reference`, `sold_at`, `business_date`, `session_at`, `session_end_at`, `session_date`, `cancelled`, `channel`, `paid_at_till`, `experience_id`, `experience_name` **U**, `ticket_count`, `attendee_count`, `recorded_attendees`, `has_voucher`, `payment_gbp`, `refunds_gbp`, `balance_gbp`, `customer_booking_fee_gbp`, `beyonk_fee_gbp`, `processing_fee_gbp`, `net_revenue_gbp`, `heard_about` |
+| `v_booking_items` | booking line | `unit_id`, `source`, `platform`, `booking_reference`, `line_no`, `kind`, `item_name` **U**, `quantity`, `sold_at`, `business_date`, `session_date`, `cancelled` (the booking's) |
 | `v_annotations` | note | `annotation_id`, `unit_id`, `date_from`, `date_to`, `note` **U**, `created_at` |
 | `v_school_periods` | entry | `entry_id`, `unit_id`, `date_from`, `date_to`, `period`, `source_note` **U**, `created_at`, `superseded` (true when a later entry covers all of its dates) |
 
@@ -365,7 +412,7 @@ Each rule gets a passing and a failing test.
 3. A fact row for a business date with no `dim_calendar` row is rejected (R6.2).
 4. Every money column is `numeric` and ends in `_gbp` (R3.1, R3.2).
 5. Every table has a `unit_id` column (except `schema_migrations` and `dim_source`, which aren't per site).
-6. `school_period`, `kind`, `capture_method`, `status`, `run_kind`, `level` and `content_type` only take the values listed.
+6. `school_period`, `kind` (`sale` or `refund` on takings; `ticket` or `addon` on booking lines), `capture_method`, `status`, `run_kind`, `level` and `content_type` only take the values listed.
 7. The read role can select every `v_*` view and no table, and can't insert, update, delete or create anything.
 8. The context role can insert into `annotations` and `school_periods` and nowhere else, and can't update or delete either.
 9. The ingest role can't update or delete `fact_content_snapshot` or `raw_payload`, can't delete from `sync_log`, and can't write `annotations` or `school_periods`.
@@ -391,3 +438,7 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 - DRAFT — 2026-11-29 — first draft, M1 task 2.
 - v1 — 2026-11-29 — first agreed version (Jeff, [PR #5](https://github.com/TrapVector/ArcadeHub/pull/5)).
 - v1.1 DRAFT — 2026-11-30 — M1 task 6, `migrations/0002_takings_import.sql`: `business_date` without the 04:00 cut-off; `fact_takings.amount_net_gbp` nullable and `fees_gbp` added (R3.4); `fact_takings_item` and `v_takings_items` for till lines.
+- v1.2 DRAFT — 2026-12-01 — M1 task 6b, `migrations/0003_beyonk_bookings.sql`: `fact_booking`, `fact_booking_item`, `v_bookings` and `v_booking_items` from Beyonk's bookings export; `fact_takings.booking_reference` and `booking_provider`; `v_takings` takes session dates from the booking and adds `booking_provider`, `booking_reference` and `mentions_party`; `v_takings_items` adds `item_note_mentions_party` (O18, O19). `fact_takings.session_at` and `session_date`, always empty, are dropped; `v_takings` keeps both columns.
+- v1.2 — 2026-12-01 — agreed: view and column names, definitions and caveats (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
+- v1.3 DRAFT — 2026-12-01 — M1 task 6b, in `migrations/0003_beyonk_bookings.sql` (not yet applied anywhere): `fact_booking.heard_about` and `v_bookings.heard_about` (O20).
+- v1.3 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).

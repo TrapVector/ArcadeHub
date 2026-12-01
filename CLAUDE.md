@@ -9,7 +9,7 @@ Read these before starting any task:
 - `docs/decisions.md`: decisions already made; append yours here
 - `docs/mcp-api.md`: the MCP tool interface contract (do not change without asking)
 - `docs/schema.md`: the database schema and views contract, from M1 task 2 (do not change without asking)
-- `docs/beyonk-export-format.md`, `docs/sumup-export-format.md`: CSV import contracts, from M1 task 6 (do not change without asking)
+- `docs/beyonk-export-format.md`, `docs/sumup-export-format.md`, `docs/beyonk-bookings-export-format.md`: CSV import contracts, from M1 tasks 6 and 6b (do not change without asking)
 - `docs/research/data-hub-prep.md`: background research from before milestone 0. The spec wins where they differ.
 
 ## Stack

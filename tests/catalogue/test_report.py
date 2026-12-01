@@ -69,7 +69,7 @@ def test_catalogue_has_three_named_sections_each_in_the_result_format() -> None:
 
 def test_the_section_line_comes_straight_after_fresh() -> None:
     lines = catalogue_text(STATUSES, ZONES).split("\n")
-    assert lines[:3] == ["# rows=163 truncated=false", "# fresh: none", "# section: views"]
+    assert lines[:3] == ["# rows=205 truncated=false", "# fresh: none", "# section: views"]
 
 
 def test_views_section_lists_every_view_column_with_its_grain_and_definition() -> None:
@@ -156,9 +156,10 @@ def test_query_context_reports_the_sources_and_caveats_of_the_views_used() -> No
         "so compare till and bookings on amount_gross_gbp."
     ) in caveats
     assert (
-        "Bookings have no session dates yet (session_at is null): "
-        "their business_date is the date they were bought."
+        "session_at and session_date come from Beyonk's bookings export: they're null for a "
+        "booking payment whose booking isn't imported yet, and for till sales."
     ) in caveats
+    assert not any("no session dates yet" in c for c in caveats)
     assert "beyonk has no imports yet." in caveats
     assert not any("Reach" in c for c in caveats)
 
@@ -201,7 +202,9 @@ def test_r7_5_caveats_scoped_all_reach_every_query_over_source_data() -> None:
 def test_r3_4_takings_items_carry_their_own_caveat_and_only_the_till_is_fresh() -> None:
     fresh, caveats = query_context({"v_takings_items"}, STATUSES, ZONES)
     assert [f.source for f in fresh] == ["sumup"]
-    assert "Only till sales have lines so far; bookings have none yet." in caveats
+    assert (
+        "Only till sales have lines. A booking's tickets and add-ons are in v_booking_items."
+    ) in caveats
 
 
 def test_r5_10_takings_items_carry_the_till_coverage_caveat() -> None:
@@ -227,3 +230,47 @@ def test_r5_6_a_query_over_takings_carries_the_split_booking_caveat() -> None:
 def test_r5_6_the_split_booking_caveat_is_scoped_to_v_takings_only() -> None:
     scopes = [c.scope for c in FIXED_CAVEATS if c.text == R5_6_CAVEAT]
     assert scopes == ["v_takings"]
+
+
+BOOKINGS = status(
+    "beyonk_bookings", "import", last="success", covered=(date(2026, 11, 2), date(2026, 11, 8))
+)
+
+
+def test_r5_10_bookings_coverage_goes_on_the_booking_views_only() -> None:
+    note = (
+        "beyonk_bookings covers bookings made up to 2026-11-08. Later bookings aren't in yet: "
+        "sessions after 2026-11-08 may have more bookings than shown."
+    )
+    statuses = [*STATUSES, BOOKINGS]
+    for view in ("v_bookings", "v_booking_items"):
+        fresh, caveats = query_context({view}, statuses, ZONES)
+        assert [f.source for f in fresh] == ["beyonk_bookings"], view
+        assert note in caveats, view
+    _, caveats = query_context({"v_takings"}, statuses, ZONES)
+    assert note not in caveats
+    assert not any(c.startswith("beyonk_bookings takings") for c in caveats)
+
+
+def test_r5_10_bookings_with_no_import_say_so() -> None:
+    never = status("beyonk_bookings", "import")
+    _, caveats = query_context({"v_bookings"}, [never], ZONES)
+    assert "beyonk_bookings has no imports yet." in caveats
+
+
+def test_v_takings_reports_the_bookings_export_freshness_for_its_session_dates() -> None:
+    fresh, _ = query_context({"v_takings"}, [*STATUSES, BOOKINGS], ZONES)
+    assert [f.source for f in fresh] == ["sumup", "beyonk", "beyonk_bookings"]
+
+
+def test_r5_3_and_r5_7_booking_queries_carry_the_date_and_cancellation_caveats() -> None:
+    _, caveats = query_context({"v_bookings"}, [BOOKINGS], ZONES)
+    assert (
+        "Group bookings by session_date for when visits happen, or by business_date for when "
+        "they were made, and say which."
+    ) in caveats
+    assert (
+        "Cancelled bookings are kept, with cancelled true. Leave them out when counting visits "
+        "or people."
+    ) in caveats
+    assert any(c.startswith("Bookings aren't takings") for c in caveats)

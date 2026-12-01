@@ -24,6 +24,7 @@ from arcadehub.core.imports import (
     RequiredText,
     Taking,
     UtcTime,
+    booking_reference_in,
     cell_day,
     drop_outside,
     non_empty,
@@ -137,6 +138,7 @@ def parse(data: bytes, rng: ImportRange) -> ParsedImport:
                 fees_gbp=row.gross_fees,
                 extra=non_empty(record.values, EXTRA),
                 refunds=row.source_transaction_id if kind == "refund" else None,
+                booking_reference=booking_reference_in(row.description),
             )
         )
     if problems:

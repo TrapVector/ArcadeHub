@@ -253,3 +253,16 @@ def test_rule_10_trimmed_rows_arent_checked() -> None:
     parsed = parse(data, ImportRange(date(2026, 11, 3), date(2026, 11, 8), trim=True))
     assert parsed.trimmed == 1
     assert len(parsed.takings) == 4
+
+
+def test_o18_each_row_keeps_its_booking_reference_and_a_refund_carries_its_charges() -> None:
+    refs = {t.transaction_id: t.booking_reference for t in parse(FIXTURE, WEEK).takings}
+    assert refs == {
+        "ch_SYNTH0001": "syn001",
+        "ch_SYNTH0002": "syn002",
+        "re_SYNTH0003": "syn001",
+        "re_SYNTH0004": "syn001",
+        "ch_SYNTH0005": "syn003",
+    }
+    unreferenced = parse(edit(2, "description", "[Beyonk] No reference"), WEEK).takings[0]
+    assert unreferenced.booking_reference is None

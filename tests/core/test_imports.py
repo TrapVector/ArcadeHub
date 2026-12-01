@@ -183,3 +183,27 @@ def test_f3_a_nul_character_rejects_the_file() -> None:
     assert problem_lines(e.value.problems) == [
         "has a NUL character, so it isn't a CSV export. Save it as CSV UTF-8."
     ]
+
+
+# --- booking references (spec O18) ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("description", "expected"),
+    [
+        ("[Beyonk] Synthetic Ticket (syn001)", "syn001"),
+        ("[Beyonk] Party (Under 8s) (syn002)  ", "syn002"),
+        ("[Beyonk] Synthetic Ticket ( syn003 )", "syn003"),
+        ("[Beyonk] No reference", None),
+        ("[Beyonk] Reference not at the end (syn004) here", None),
+        ("[Beyonk] Empty ()", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_o18_the_booking_reference_is_the_bracketed_code_at_the_end(
+    description: str | None, expected: str | None
+) -> None:
+    from arcadehub.core.imports import booking_reference_in
+
+    assert booking_reference_in(description) == expected

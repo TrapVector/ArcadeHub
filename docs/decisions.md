@@ -542,3 +542,55 @@ Format:
 - **Alternatives:** keeping the "may count them twice" caveat until 6b; one sample week only for MISC (too few to see a pattern).
 - **Who:** Jeff (week, Beyonk practice, VAT setup, choices); Claude (queries, findings, wording)
 - **Revisit if:** the bookings export (6b) shows bookings paid both on Beyonk and at the till for the same amount.
+
+## 2026-12-01 — Task 6b: answers to Ask first, and design
+- **Context:** M1 task 6b's Ask first list, answered by Jeff in the session from the bookings export's header row and his notes. No real rows enter the repo; the fixtures are made up.
+- **Decision:**
+  - The export: one row per booking, `booking_id` its key, the same code that ends the transactions export's `description` in brackets. `when` is the sale time; `date`, `timeslot`, `start` and `finish` are the session's. `when` is read as UK local time (Jeff's assumption, to be checked after the first import: spec O21). Add-ons are one cell, `Name: count, Name: count`.
+  - Ticket types are columns named after them, so they change when Jeff's ticket types do. The contract requires its named columns and reads any other column as a ticket-type count; a new Beyonk column that isn't a count fails the import, naming it.
+  - Cancellations: the `cancelled` column (`yes` or `no`); cancelled bookings stay in the export and are kept, marked.
+  - Paid at the till: `source` is `external`. Such bookings are kept, with `paid_at_till` true (O19).
+  - Bookings are stored apart from takings (Jeff: "separate bookings data is ok"): `fact_booking` and `fact_booking_item`, read through `v_bookings` and `v_booking_items`. Takings stay money that moved, so bookings with no charge and cancelled bookings aren't takings rows. A Beyonk charge or refund keeps its `booking_reference` (from `description`), and `v_takings` takes `session_at` and `session_date` from its booking, so either file can be imported first. `fact_takings.session_at` and `session_date`, always empty, are dropped.
+  - Till party flags (O19): `v_takings` adds `booking_provider`, `booking_reference` and `mentions_party` (any line's notes mention a party); `v_takings_items` adds `item_note_mentions_party`. Names proposed in the session; Jeff agreed to the design, exact names approved in the PR.
+  - The range is by sale date (`when`), to match the transactions export (Jeff).
+  - Dropped at import (R9.1): customer ID, name, phone, email, address, postcode, marketing consent, `notes`, and the answers to booking questions. `voucher_code` is dropped too, because a code works like cash; `has_voucher` says one was used. The "how did you hear about us" answers are raised as O20.
+  - New source `beyonk_bookings` (platform `bookings`, kind `import`), so `catalogue` shows the bookings export's coverage apart from the transactions export's.
+- **Alternatives:** Beyonk lines in `fact_takings_item` and till-paid bookings as zero-amount takings (the plan's first wording: mixes non-payments into takings, and lines can't sit on one charge when a booking has several); copying session dates into `fact_takings` at import (depends on import order); a fixed list of ticket-type columns (fails whenever a ticket type is added).
+- **Who:** Jeff (answers, design choice); Claude (recommendations, contract, names)
+- **Revisit if:** O21 shows `when` isn't UK time; Beyonk's API replaces the export (M2); SumUp's `Booking Reference` turns out to hold Beyonk's booking IDs (then a till payment could take its session date the same way).
+
+## 2026-12-01 — Task 6b: implementation choices
+- **Context:** Details task 6b leaves open (decide and log).
+- **Decision:**
+  - The parser is its own source module, `src/arcadehub/sources/beyonk_bookings_csv/`, so the transactions import's code is untouched apart from recording the booking reference.
+  - `CsvFormat` gains `open`: the named columns are required, and others are allowed. Repeated columns outside the named ones are counted, not quoted, as unexpected ones already were.
+  - A cell holding only `-` is read as empty, for every column (Beyonk writes `-` for some empties).
+  - `when`, `start` and `finish` use the till's rule for UK wall-clock times: the first of a repeated hour, and a refusal for a skipped one.
+  - `session_date` is `start`'s UK date, or `date` when `start` is empty, so it's never null and "by session date" counts every booking.
+  - Lines have no price, so `fact_booking_item` has no money columns. Ticket types come before add-ons, each in the export's order. A ticket type at zero gets no line; a listed add-on does, whatever its count.
+  - A booking whose only change is its lines counts as replaced and is marked with the new run, so "unchanged" means nothing changed.
+  - `paid_at_till` is a generated column (`channel = 'external'`), so it can't disagree with `channel`.
+  - The run, raw-copy and calendar steps of `db/takings.py` are shared with `db/bookings.py` (made public: `lock_source`, `start_run`, `store_raw`, `ensure_days`, `finish_run`). Bookings take advisory lock 3.
+  - `v_takings` reports `beyonk_bookings` freshness too, because its session dates come from there. The `beyonk_bookings` coverage caveat goes on `v_bookings` and `v_booking_items` only.
+- **Alternatives:** a fixed column list with ticket types named in the contract; quoting repeated ticket-type names; counting line-only changes as unchanged.
+- **Who:** Claude (M1 task 6b)
+- **Revisit if:** Beyonk adds a non-count column that should be stored (it fails the import today, naming the column).
+
+## 2026-12-01 — Task 6b: review answers
+- **Context:** Jeff's answers to the "For you" list on [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18).
+- **Decision:**
+  - `docs/beyonk-bookings-export-format.md` is agreed as v1, with the booking-reference changes to the two transactions contracts.
+  - Schema v1.2 is agreed: the view and column names (`v_bookings`, `v_booking_items`, `booking_reference`, `channel`, `paid_at_till`, `cancelled`, `has_voucher`, `experience_name`, `session_end_at`, the `_gbp` columns, `booking_provider`, `mentions_party`, `item_note_mentions_party`), their definitions, and the new caveat wording.
+  - The CLI's generic "Rows" line stays for bookings imports.
+  - O20: Jeff wants the "How did you hear about us?" answer kept, as a check on marketing conversions. How it's kept without personal data is settled in the session before it's built.
+  - Jeff runs the first real bookings import after deploy; the O21 time-zone check follows it.
+- **Who:** Jeff (answers); Claude (record)
+- **Revisit if:** —
+
+## 2026-12-01 — Task 6b: "How did you hear about us?" kept (O20)
+- **Context:** Jeff wants the answer kept as a check on marketing conversions. It's a multiple-choice question in Beyonk with the options Google, Local, Facebook, Instagram and Friend, probably on every experience (not certain).
+- **Decision:** the import finds the question by its text in any `global_question_<n>` or `experience_question_<n>` column, and stores `heard_about`: the ticked options in that list's order, or `other` if any answer isn't one of them, or null when unanswered. No answer text beyond the option names is stored, so a free-text answer can't carry personal data (R9.1). Column name agreed by Jeff. Contract v1.1 DRAFT and schema v1.3 DRAFT; the column is added in migration 0003, which hasn't been applied anywhere yet.
+- **Alternatives:** keeping the answer text (may be personal); keyword mapping of free text (not needed: the options are fixed).
+- **Who:** Jeff (options, name, keep it); Claude (rule)
+- **Revisit if:** the options change in Beyonk (new ones show as `other`); some experiences turn out not to ask it (their bookings show null).
+- **Approved 2026-12-01:** Jeff agreed contract v1.1 and schema v1.3 (`heard_about`).
