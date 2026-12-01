@@ -309,6 +309,8 @@ BAD_CELLS = [
     ("Standard Ticket", "-2", "is negative."),
     ("cancelled", "maybe", "isn't yes or no."),
     ("addons", "Synthetic Drink x2", "isn't a list like Hot Dog: 2, Slush: 1."),
+    ("addons", "Synthetic Drink: 2147483648", "has too large a count."),
+    ("Standard Ticket", "2147483648", "is too large a number."),
 ]
 
 
@@ -388,3 +390,15 @@ def test_rule_8_a_value_in_a_column_with_no_name_is_refused() -> None:
     assert lines(write(rows)) == ["Row 2: has a value in a column with no name."]
     rows[1][-1] = ""
     assert len(parse(write(rows), WEEK).bookings) == 5  # an empty unnamed column is fine
+
+
+def test_rule_1_a_file_with_a_nul_character_is_rejected() -> None:
+    assert lines(FIXTURE.replace(b"syn006", b"syn\x00006")) == [
+        "has a NUL character, so it isn't a CSV export. Save it as CSV UTF-8."
+    ]
+
+
+def test_rule_10_the_largest_add_on_count_the_store_holds_is_accepted() -> None:
+    data = edit(2, "addons", "Synthetic Drink: 2147483647")
+    line = next(ln for ln in parse(data, WEEK).lines if ln.kind == "addon")
+    assert line.quantity == 2147483647

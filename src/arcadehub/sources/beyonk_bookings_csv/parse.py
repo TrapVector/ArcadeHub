@@ -11,6 +11,7 @@ from pydantic_core import PydanticCustomError
 
 from arcadehub.core.calendar import sale_business_date
 from arcadehub.core.imports import (
+    MAX_COUNT,
     Booking,
     BookingLine,
     Count,
@@ -147,6 +148,8 @@ def parse_addons(text: str) -> list[tuple[str, int]]:
         m = _ADDON.match(text, pos)
         if not m or not m[1].strip():
             raise ValueError("not an add-on list")
+        if int(m[2]) > MAX_COUNT:
+            raise ValueError("count too large")  # fact_booking_item.quantity is an integer
         items.append((m[1].strip(), int(m[2])))
         pos = m.end()
     if not items:
@@ -178,10 +181,13 @@ def parse(data: bytes, rng: ImportRange) -> ParsedBookings:
         if row.addons is not None:
             try:
                 addons = parse_addons(row.addons)
-            except ValueError:
-                problems.append(
-                    Problem("isn't a list like Hot Dog: 2, Slush: 1.", row=r, column="addons")
+            except ValueError as e:
+                reason = (
+                    "has too large a count."
+                    if str(e) == "count too large"
+                    else "isn't a list like Hot Dog: 2, Slush: 1."
                 )
+                problems.append(Problem(reason, row=r, column="addons"))
                 addons = []
             booking_lines += [
                 BookingLine(row.booking_id, 0, "addon", name, count) for name, count in addons
