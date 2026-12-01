@@ -7,7 +7,7 @@ given. The ingest role can insert and select here, never update or delete.
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 import psycopg
@@ -55,3 +55,21 @@ def latest_payload(conn: psycopg.Connection, unit_id: str, source: str) -> Store
         (unit_id, source),
     ).fetchone()
     return None if row is None else StoredPayload(int(row[0]), row[1], row[2], row[3])
+
+
+def payloads_covering(
+    conn: psycopg.Connection, unit_id: str, source: str, date_from: date, date_to: date
+) -> list[StoredPayload]:
+    """Stored payloads whose `date_from`..`date_to` overlaps the range, oldest first.
+
+    For sources that store one dated bundle per run (the Meta sources), so a rebuild can
+    replay them in order and the latest payload wins for each day (R1.5).
+    """
+    rows = conn.execute(
+        "SELECT raw_payload_id, received_at, request, payload FROM raw_payload"
+        " WHERE unit_id = %s AND source = %s"
+        " AND (payload->>'date_from')::date <= %s AND (payload->>'date_to')::date >= %s"
+        " ORDER BY received_at, raw_payload_id",
+        (unit_id, source, date_to, date_from),
+    ).fetchall()
+    return [StoredPayload(int(r[0]), r[1], r[2], r[3]) for r in rows]

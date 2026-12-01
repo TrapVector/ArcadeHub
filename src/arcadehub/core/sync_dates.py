@@ -44,3 +44,18 @@ def trailing_window(today: date, days: int) -> tuple[date, date]:
         raise ValueError("days must be at least 1")
     end = today - timedelta(days=1)
     return end - timedelta(days=days - 1), end
+
+
+# Spec R1.8: no backfill goes before this date. The Meta accounts started in spring 2026 and
+# the arcade opened on 24 July 2026 (spec §1).
+EARLIEST_BACKFILL = date(2026, 1, 1)
+
+
+def backfill_range(date_from: date, date_to: date, last_complete: date) -> tuple[date, date] | None:
+    """date_from..date_to clamped to EARLIEST_BACKFILL..last_complete, or None if nothing's left.
+
+    last_complete is the source's last finished day, so a backfill never writes a partial one.
+    """
+    _check(date_from, date_to)
+    first, last = max(date_from, EARLIEST_BACKFILL), min(date_to, last_complete)
+    return (first, last) if first <= last else None
