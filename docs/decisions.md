@@ -610,3 +610,4 @@ Format:
 - **Alternatives:** B, rounding every value to the penny (would hide a real fraction); storing more decimal places (no use for a fraction of a penny).
 - **Who:** Jeff (choice); Claude (tolerance, wording)
 - **Revisit if:** the transactions or till export shows the same floats.
+- **Approved 2026-12-01:** Jeff agreed contract v1.3 and the error wording "has a fraction of a penny (more than 2 decimal places)."

@@ -1,6 +1,6 @@
 # Beyonk bookings export format
 
-**Version:** v1.3 DRAFT (v1.2 agreed 2026-12-01)
+**Version:** v1.3 (agreed 2026-12-01)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -142,3 +142,4 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 - v1.2 DRAFT — 2026-12-01 — `heard_about` reads Beyonk's own option labels (for example `Google Search`), adds TikTok, and treats `No answer provided` as no answer (Jeff's list of the labels). One label per cell: it's a single-choice question (Jeff).
 - v1.2 — 2026-12-01 — agreed (Jeff, [PR #19](https://github.com/TrapVector/ArcadeHub/pull/19)).
 - v1.3 DRAFT — 2026-12-01 — money written as a float (for example `0.47000000000000003`) is read as its whole number of pence; a real fraction of a penny still fails (Jeff, after the first real import).
+- v1.3 — 2026-12-01 — agreed (Jeff, [PR #20](https://github.com/TrapVector/ArcadeHub/pull/20)).
