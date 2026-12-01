@@ -7,7 +7,7 @@
 
 What `hub import beyonk` accepts: Beyonk's transactions export, one row per charge or refund, as Jeff downloads it from Beyonk. The import endpoint (`POST /import`, spec §5.5) reads it into `fact_takings` (source `beyonk`, platform `bookings`). Written from the real export's header row on 2026-11-30 (M1 task 6); no real rows were seen or kept.
 
-It holds sales only. Session dates, cancelled bookings and line items come from Beyonk's bookings export, in task 6b (spec O18).
+It holds sales only. Session dates, cancelled bookings and line items come from Beyonk's bookings export (`docs/beyonk-bookings-export-format.md`), linked by booking reference (spec O18).
 
 ## Where it lives
 
@@ -46,13 +46,13 @@ The first line is the header. Every column below must be there, once, in any ord
 | `beyonk_vat` | money | no | VAT on the fees (not on the ticket). | `extra_json` |
 | `gross_fees` | money | no | All fees, VAT included. | `fees_gbp` |
 | `net_revenue` | money | no | `amount` minus `gross_fees`: after fees, still inc-VAT. Not ex-VAT (spec R3.4). | `extra_json` |
-| `description` | text | no | What was bought, as Beyonk names it. Untrusted text. | `item_name` |
+| `description` | text | no | What was bought, as Beyonk names it, ending with the booking reference in brackets. Untrusted text. | `item_name`; the bracketed code at its end, if any, is `booking_reference` |
 | `payout_id` | text | no | | `extra_json` |
 | `payout_arrival` | text | no | | `extra_json` |
 
 **Money** is a decimal with at most 2 places, at most 10 digits before the point and an optional leading minus, for example `62.3`, `-12.50`, `0`. An empty optional money field is stored as null.
 
-**Not stored:** `amount_net_gbp` is null for bookings. The export has no ex-VAT amount, and one booking can mix VAT rates (spec R3.4). `session_at`, `session_date` and `quantity` are null until task 6b.
+**Not stored:** `amount_net_gbp` is null for bookings. The export has no ex-VAT amount, and one booking can mix VAT rates (spec R3.4). `quantity` is null. `session_at` and `session_date` come from the booking with the same reference, in `v_takings`, once the bookings export is imported.
 
 `extra_json` holds the non-empty values of the columns marked so above, by column name. The raw copy (`raw_payload`) holds every row of the file as received, minus `customer_name` and `customer_email` (spec R9.1).
 
@@ -94,3 +94,4 @@ The version is this doc's: a file isn't marked. If Beyonk changes its columns, i
 ## Changelog
 
 - DRAFT — 2026-11-30 — first draft, from the real export's header row (M1 task 6).
+- DRAFT — 2026-12-01 — `description`'s bracketed code stored as `booking_reference`; session dates come from the bookings export (M1 task 6b).

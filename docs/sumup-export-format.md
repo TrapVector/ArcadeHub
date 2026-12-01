@@ -53,7 +53,7 @@ Both files: rows 1 to 4 are SumUp's preamble and are skipped. Row 5 is the heade
 | `Order Notes` | text | no | **Free text, may be personal**: dropped. In its place, `order_note_mentions_refund`: true when it contains "refund" in any case |
 | `Sale Type`, `Outlet`, `Outlet Tag`, `Receipt No`, `Order No`, `Goodeats Order Reference`, `Register`, `Coupon Amount`, `Promotion Amount`, `Line Discount`, `Sale Discount`, `Service Charge`, `Delivery Charge`, `Tips`, `Goodeats Transaction fee`, `Goodeats Refund`, `Goodeats Refunded AT`, `Covers`, `Split By`, `Split For`, `Eat-in/Takeaway`, `Table No`, `Table Opened At`, `Table Opened At Register`, `Table Billed At`, `Booking Provider`, `Booking Reference`, `Fulfilment Type`, `Collection/Dropoff point`, `Goodeats Accepted At`, `Goodeats Finished At`, `Customer Group`, `Donations` | text | no | `extra_json`, when not empty |
 
-`item_name` is null for till sales: their lines are in `fact_takings_item`. `fees_gbp`, `session_at` and `original_business_date` are null (the Sales sheet doesn't link a refund to its sale).
+`item_name` is null for till sales: their lines are in `fact_takings_item`. `fees_gbp` and `original_business_date` are null (the Sales sheet doesn't link a refund to its sale). `Booking Provider` and `Booking Reference` are also stored as `booking_provider` and `booking_reference`, so a till payment can be matched to a booking (spec O19).
 
 ## Fields: Sales Items
 
@@ -130,3 +130,4 @@ The version is this doc's: a file isn't marked. If SumUp changes its columns, im
 ## Changelog
 
 - DRAFT — 2026-11-30 — first draft, from the real export's header rows (M1 task 6).
+- DRAFT — 2026-12-01 — `Booking Provider` and `Booking Reference` also stored in their own columns (M1 task 6b).
