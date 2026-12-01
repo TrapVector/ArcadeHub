@@ -170,7 +170,7 @@ def test_a_ticket_type_with_more_than_one_count_gets_a_line_each() -> None:
     [
         ("Hot Dog: 2", [("Hot Dog", 2)]),
         ("Hot Dog: 2, Slush, Large: 1", [("Hot Dog", 2), ("Slush, Large", 1)]),
-        ("Popcorn *Online Only (Per Person): 6", [("Popcorn *Online Only (Per Person)", 6)]),
+        ("Synthetic Snack *Promo (Per Person): 6", [("Synthetic Snack *Promo (Per Person)", 6)]),
         ("Free Gift: 0", [("Free Gift", 0)]),
     ],
 )
