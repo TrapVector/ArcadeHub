@@ -95,8 +95,19 @@ QUESTION = re.compile(r"(?:experience|global)_question_\d+")
 # The one question whose answer is kept (spec O20), as heard_about: only its listed
 # options, in this order, or "other". A cell holds "<question>: <answer>".
 HEARD_ABOUT_QUESTION = "where did you hear about us?"
-HEARD_ABOUT_OPTIONS = ("Google", "Local", "Facebook", "Instagram", "Friend")
+HEARD_ABOUT_OPTIONS = ("Google", "Local", "Facebook", "Instagram", "Friend", "TikTok")
 HEARD_ABOUT_OTHER = "other"
+# Beyonk's option labels (any case), as Jeff listed them on 2026-12-01, and what each is
+# stored as. "No answer provided" is no answer.
+HEARD_ABOUT_ANSWERS: dict[str, str | None] = {
+    "facebook": "Facebook",
+    "from a friend": "Friend",
+    "google search": "Google",
+    "instagram": "Instagram",
+    "local - i saw you!": "Local",
+    "tiktok": "TikTok",
+    "no answer provided": None,
+}
 EXTRA = ("via", "beyonk_vat", "payment_provider_fee", "timeslot")
 VOUCHER_FLAG = "has_voucher"
 HEARD_ABOUT = "heard_about"
@@ -147,8 +158,9 @@ def heard_about(values: dict[str, str]) -> str | None:
     """The row's answer to "Where did you hear about us?" (spec O20), from whichever question
     column asks it, or None when no column does or it wasn't answered.
 
-    Only the listed options are kept. Several ticked options are listed in the options'
-    order, separated by ", ". Any other answer is "other", so no free text is stored (R9.1).
+    Only Beyonk's option labels are read, each stored as its short name. Several ticked
+    options are listed in HEARD_ABOUT_OPTIONS' order, separated by ", ". Any other answer is
+    "other", so no free text is stored (R9.1).
     """
     for column, cell in values.items():
         if not QUESTION.fullmatch(column):
@@ -156,13 +168,13 @@ def heard_about(values: dict[str, str]) -> str | None:
         question, sep, answer = cell.partition(":")
         if not sep or question.strip().lower() != HEARD_ABOUT_QUESTION:
             continue
-        picked = {part.strip().lower() for part in answer.split(",")} - {"", "-"}
+        labels = {part.strip().lower() for part in answer.split(",")} - {"", "-"}
+        if not labels <= set(HEARD_ABOUT_ANSWERS):
+            return HEARD_ABOUT_OTHER
+        picked = {HEARD_ABOUT_ANSWERS[label] for label in labels} - {None}
         if not picked:
             return None
-        known = {o.lower(): o for o in HEARD_ABOUT_OPTIONS}
-        if not picked <= set(known):
-            return HEARD_ABOUT_OTHER
-        return ", ".join(o for o in HEARD_ABOUT_OPTIONS if o.lower() in picked)
+        return ", ".join(o for o in HEARD_ABOUT_OPTIONS if o in picked)
     return None
 
 

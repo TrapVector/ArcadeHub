@@ -594,3 +594,10 @@ Format:
 - **Who:** Jeff (options, name, keep it); Claude (rule)
 - **Revisit if:** the options change in Beyonk (new ones show as `other`); some experiences turn out not to ask it (their bookings show null).
 - **Approved 2026-12-01:** Jeff agreed contract v1.1 and schema v1.3 (`heard_about`).
+
+## 2026-12-01 — Task 6b follow-up: Beyonk's real option labels for heard_about
+- **Context:** after PR #18 merged, Jeff listed the exact answers the export holds for "Where did you hear about us?", from Excel's filter: Facebook, From a friend, Google Search, Instagram, Local - I saw you!, No answer provided, Tiktok. The merged import matched only the short names, so most real answers would have been stored as `other`.
+- **Decision:** the import reads Beyonk's labels (any case) and stores the short names already agreed (Google, Local, Facebook, Instagram, Friend), plus TikTok. "No answer provided" is no answer (empty). Anything else is still `other`. The short names on their own are no longer read as answers, since Beyonk never writes them. Contract v1.2 DRAFT and schema v1.4 DRAFT (definition only).
+- **Alternatives:** storing the labels as Beyonk writes them (longer, and they'd change if the wording in Beyonk changes).
+- **Who:** Jeff (labels); Claude (mapping)
+- **Revisit if:** the question's options change in Beyonk.

@@ -414,7 +414,7 @@ def test_o20_the_fixture_keeps_only_option_names_or_other() -> None:
         "syn001": "other",  # a free-text answer naming a person
         "syn002": "Local",
         "syn003": "Google",  # any case in the file
-        "syn005": None,  # not answered
+        "syn005": None,  # "No answer provided"
         "syn006": "Instagram, Friend",  # several, in the options' order
     }
 
@@ -423,17 +423,27 @@ def test_o20_the_fixture_keeps_only_option_names_or_other() -> None:
     ("values", "expected"),
     [
         ({"global_question_1": "Where did you hear about us?: Facebook"}, "Facebook"),
+        ({"global_question_1": "Where did you hear about us?: From a friend"}, "Friend"),
+        ({"global_question_1": "Where did you hear about us?: Google Search"}, "Google"),
+        ({"global_question_1": "Where did you hear about us?: Instagram"}, "Instagram"),
+        ({"global_question_1": "Where did you hear about us?: Local - I saw you!"}, "Local"),
+        ({"global_question_1": "Where did you hear about us?: Tiktok"}, "TikTok"),
+        ({"global_question_1": "Where did you hear about us?: No answer provided"}, None),
         ({"experience_question_3": "where did you hear about us? : instagram"}, "Instagram"),
-        ({"global_question_2": "Where did you hear about us?: Friend, Google"}, "Google, Friend"),
-        ({"global_question_1": "Where did you hear about us?: Google, a poster"}, "other"),
+        (
+            {"global_question_2": "Where did you hear about us?: Tiktok, Google Search"},
+            "Google, TikTok",
+        ),
+        ({"global_question_1": "Where did you hear about us?: Google"}, "other"),  # not a label
+        ({"global_question_1": "Where did you hear about us?: Google Search, a poster"}, "other"),
         ({"global_question_1": "Where did you hear about us?: "}, None),
         ({"global_question_1": "Child's name: Facebook"}, None),  # another question
-        ({"notes": "Where did you hear about us?: Google"}, None),  # not a question column
+        ({"notes": "Where did you hear about us?: Facebook"}, None),  # not a question column
         ({}, None),
         (
             {
                 "experience_question_1": "Child's name: Test Child",
-                "global_question_1": "Where did you hear about us?: Local",
+                "global_question_1": "Where did you hear about us?: Local - I saw you!",
             },
             "Local",
         ),

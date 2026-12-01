@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** v1.3 (agreed 2026-12-01; v1 agreed 2026-11-29)
+**Version:** v1.4 DRAFT (v1.3 agreed 2026-12-01; v1 agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -327,7 +327,7 @@ Grain: one row per Beyonk booking, cancelled or not, paid on Beyonk or at the ti
 | `beyonk_fee_gbp` | numeric(12,2) | yes | Beyonk's fee, including VAT. |
 | `processing_fee_gbp` | numeric(12,2) | yes | The card processing fee, including VAT. |
 | `net_revenue_gbp` | numeric(12,2) | yes | Payment less Beyonk's and the card processor's fees, still including VAT (R3.4). |
-| `heard_about` | text | yes | The customer's answer to "Where did you hear about us?": Google, Local, Facebook, Instagram or Friend, several separated by commas, or other for any other answer. Empty when not asked or not answered. |
+| `heard_about` | text | yes | The customer's answer to "Where did you hear about us?": Google, Local, Facebook, Instagram, Friend or TikTok, several separated by commas, or other for any other answer. Empty when not asked or not answered. |
 | `extra_json` | jsonb | no | Other non-personal columns from the export, by name. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 
@@ -442,3 +442,4 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 - v1.2 — 2026-12-01 — agreed: view and column names, definitions and caveats (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
 - v1.3 DRAFT — 2026-12-01 — M1 task 6b, in `migrations/0003_beyonk_bookings.sql` (not yet applied anywhere): `fact_booking.heard_about` and `v_bookings.heard_about` (O20).
 - v1.3 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
+- v1.4 DRAFT — 2026-12-01 — `heard_about` can also be TikTok (definition only; no migration).
