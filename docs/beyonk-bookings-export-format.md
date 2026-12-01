@@ -89,7 +89,7 @@ The first line is the header. Every column in the table must be there, once, in 
 | `Tiktok` | `TikTok` |
 | `No answer provided` | empty |
 
-Several ticked labels are stored in the order Google, Local, Facebook, Instagram, Friend, TikTok, separated by `, `. Any answer that isn't one of these labels is stored as `other`. The value is empty when no column asks the question or it wasn't answered. No other text from the answer is kept. The labels are the question's options in Beyonk (Jeff, 2026-12-01). A new option is stored as `other` until this doc and the import are updated.
+It's a single-choice question, so a cell holds one label. Any answer that isn't one of these labels is stored as `other`. The value is empty when no column asks the question or it wasn't answered. No other text from the answer is kept. The labels are the question's options in Beyonk (Jeff, 2026-12-01). A new option is stored as `other` until this doc and the import are updated.
 
 **Lines.** A booking's `fact_booking_item` rows are its ticket types above zero, in the header's order, then its add-ons, in the list's order, numbered 1, 2, … in that order. Neither has a price in the export, so lines have a quantity and no amount.
 
@@ -139,4 +139,4 @@ The version is this doc's: a file isn't marked. If Beyonk renames or drops a col
 - v1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
 - v1.1 DRAFT — 2026-12-01 — the answer to "Where did you hear about us?" kept as `heard_about`, limited to its options (spec O20).
 - v1.1 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
-- v1.2 DRAFT — 2026-12-01 — `heard_about` reads Beyonk's own option labels (for example `Google Search`), adds TikTok, and treats `No answer provided` as no answer (Jeff's list of the labels).
+- v1.2 DRAFT — 2026-12-01 — `heard_about` reads Beyonk's own option labels (for example `Google Search`), adds TikTok, and treats `No answer provided` as no answer (Jeff's list of the labels). One label per cell: it's a single-choice question (Jeff).

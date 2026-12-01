@@ -343,8 +343,8 @@ def test_o20_bookings_by_where_they_heard_about_us(db: psycopg.Connection) -> No
         "SELECT heard_about, count(*) FROM v_bookings GROUP BY 1 ORDER BY 1 NULLS LAST"
     ).fetchall()
     assert rows == [
+        ("Friend", 1),
         ("Google", 1),
-        ("Instagram, Friend", 1),
         ("Local", 1),
         ("other", 1),
         (None, 1),

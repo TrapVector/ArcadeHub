@@ -415,7 +415,7 @@ def test_o20_the_fixture_keeps_only_option_names_or_other() -> None:
         "syn002": "Local",
         "syn003": "Google",  # any case in the file
         "syn005": None,  # "No answer provided"
-        "syn006": "Instagram, Friend",  # several, in the options' order
+        "syn006": "Friend",  # Beyonk's "From a friend"
     }
 
 
@@ -432,7 +432,7 @@ def test_o20_the_fixture_keeps_only_option_names_or_other() -> None:
         ({"experience_question_3": "where did you hear about us? : instagram"}, "Instagram"),
         (
             {"global_question_2": "Where did you hear about us?: Tiktok, Google Search"},
-            "Google, TikTok",
+            "other",  # single choice: two labels isn't an answer Beyonk gives
         ),
         ({"global_question_1": "Where did you hear about us?: Google"}, "other"),  # not a label
         ({"global_question_1": "Where did you hear about us?: Google Search, a poster"}, "other"),
@@ -457,6 +457,6 @@ def test_o20_heard_about_reads_only_the_question_and_its_options(
 
 def test_o20_r9_1_only_the_option_reaches_the_raw_copy() -> None:
     raw = {r["booking_id"]: r for r in parse(FIXTURE, WEEK).raw.rows}
-    assert raw["syn006"]["heard_about"] == "Instagram, Friend"
+    assert raw["syn006"]["heard_about"] == "Friend"
     assert raw["syn001"]["heard_about"] == "other"
     assert "A friend" not in json.dumps(list(raw.values()))

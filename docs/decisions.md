@@ -601,3 +601,4 @@ Format:
 - **Alternatives:** storing the labels as Beyonk writes them (longer, and they'd change if the wording in Beyonk changes).
 - **Who:** Jeff (labels); Claude (mapping)
 - **Revisit if:** the question's options change in Beyonk.
+- **Single choice (Jeff, 2026-12-01):** a customer picks one option, so a cell holds one label; a combination of labels would be `other`. The contract and the column's definition no longer mention several answers.

@@ -327,7 +327,7 @@ Grain: one row per Beyonk booking, cancelled or not, paid on Beyonk or at the ti
 | `beyonk_fee_gbp` | numeric(12,2) | yes | Beyonk's fee, including VAT. |
 | `processing_fee_gbp` | numeric(12,2) | yes | The card processing fee, including VAT. |
 | `net_revenue_gbp` | numeric(12,2) | yes | Payment less Beyonk's and the card processor's fees, still including VAT (R3.4). |
-| `heard_about` | text | yes | The customer's answer to "Where did you hear about us?": Google, Local, Facebook, Instagram, Friend or TikTok, several separated by commas, or other for any other answer. Empty when not asked or not answered. |
+| `heard_about` | text | yes | The customer's answer to "Where did you hear about us?": Google, Local, Facebook, Instagram, Friend or TikTok, or other for any other answer. Empty when not asked or not answered. |
 | `extra_json` | jsonb | no | Other non-personal columns from the export, by name. |
 | `sync_run_id`, `raw_payload_id` | bigint | no | |
 

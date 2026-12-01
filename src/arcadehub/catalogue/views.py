@@ -124,8 +124,8 @@ _BOOKING_MEANINGS: Final[dict[str, str]] = {
     "fact_booking.net_revenue_gbp": "Payment less Beyonk's and the card processor's fees, "
     "still including VAT.",
     "fact_booking.heard_about": 'The customer\'s answer to "Where did you hear about us?": '
-    "Google, Local, Facebook, Instagram, Friend or TikTok, several separated by commas, "
-    "or other for any other answer. Empty when not asked or not answered.",
+    "Google, Local, Facebook, Instagram, Friend or TikTok, or other for any other answer. "
+    "Empty when not asked or not answered.",
     "fact_booking_item.booking_reference": "The booking the line belongs to, in fact_booking.",
     "fact_booking_item.line_no": "1, 2, …: ticket types in the export's column order, "
     "then add-ons in the order listed.",
