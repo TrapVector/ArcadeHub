@@ -558,3 +558,20 @@ Format:
 - **Alternatives:** Beyonk lines in `fact_takings_item` and till-paid bookings as zero-amount takings (the plan's first wording: mixes non-payments into takings, and lines can't sit on one charge when a booking has several); copying session dates into `fact_takings` at import (depends on import order); a fixed list of ticket-type columns (fails whenever a ticket type is added).
 - **Who:** Jeff (answers, design choice); Claude (recommendations, contract, names)
 - **Revisit if:** O21 shows `when` isn't UK time; Beyonk's API replaces the export (M2); SumUp's `Booking Reference` turns out to hold Beyonk's booking IDs (then a till payment could take its session date the same way).
+
+## 2026-12-01 — Task 6b: implementation choices
+- **Context:** Details task 6b leaves open (decide and log).
+- **Decision:**
+  - The parser is its own source module, `src/arcadehub/sources/beyonk_bookings_csv/`, so the transactions import's code is untouched apart from recording the booking reference.
+  - `CsvFormat` gains `open`: the named columns are required, and others are allowed. Repeated columns outside the named ones are counted, not quoted, as unexpected ones already were.
+  - A cell holding only `-` is read as empty, for every column (Beyonk writes `-` for some empties).
+  - `when`, `start` and `finish` use the till's rule for UK wall-clock times: the first of a repeated hour, and a refusal for a skipped one.
+  - `session_date` is `start`'s UK date, or `date` when `start` is empty, so it's never null and "by session date" counts every booking.
+  - Lines have no price, so `fact_booking_item` has no money columns. Ticket types come before add-ons, each in the export's order. A ticket type at zero gets no line; a listed add-on does, whatever its count.
+  - A booking whose only change is its lines counts as replaced and is marked with the new run, so "unchanged" means nothing changed.
+  - `paid_at_till` is a generated column (`channel = 'external'`), so it can't disagree with `channel`.
+  - The run, raw-copy and calendar steps of `db/takings.py` are shared with `db/bookings.py` (made public: `lock_source`, `start_run`, `store_raw`, `ensure_days`, `finish_run`). Bookings take advisory lock 3.
+  - `v_takings` reports `beyonk_bookings` freshness too, because its session dates come from there. The `beyonk_bookings` coverage caveat goes on `v_bookings` and `v_booking_items` only.
+- **Alternatives:** a fixed column list with ticket types named in the contract; quoting repeated ticket-type names; counting line-only changes as unchanged.
+- **Who:** Claude (M1 task 6b)
+- **Revisit if:** Beyonk adds a non-count column that should be stored (it fails the import today, naming the column).
