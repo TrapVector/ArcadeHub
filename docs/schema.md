@@ -1,6 +1,6 @@
 # Database schema and views
 
-**Version:** v1.4 DRAFT (v1.3 agreed 2026-12-01; v1 agreed 2026-11-29)
+**Version:** v1.4 (agreed 2026-12-01; v1 agreed 2026-11-29)
 **Owner:** Jeff. Changes need Jeff's approval and a version bump; Claude doesn't edit this doc without it.
 
 ## Purpose
@@ -443,3 +443,4 @@ Each change is a new migration file; applied files are never edited (`hub migrat
 - v1.3 DRAFT — 2026-12-01 — M1 task 6b, in `migrations/0003_beyonk_bookings.sql` (not yet applied anywhere): `fact_booking.heard_about` and `v_bookings.heard_about` (O20).
 - v1.3 — 2026-12-01 — agreed (Jeff, [PR #18](https://github.com/TrapVector/ArcadeHub/pull/18)).
 - v1.4 DRAFT — 2026-12-01 — `heard_about` can also be TikTok (definition only; no migration).
+- v1.4 — 2026-12-01 — agreed (Jeff, [PR #19](https://github.com/TrapVector/ArcadeHub/pull/19)).

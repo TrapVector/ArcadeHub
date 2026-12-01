@@ -602,3 +602,4 @@ Format:
 - **Who:** Jeff (labels); Claude (mapping)
 - **Revisit if:** the question's options change in Beyonk.
 - **Single choice (Jeff, 2026-12-01):** a customer picks one option, so a cell holds one label; a combination of labels would be `other`. The contract and the column's definition no longer mention several answers.
+- **Approved 2026-12-01:** Jeff agreed contract v1.2, schema v1.4 and the stored name TikTok.
