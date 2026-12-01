@@ -23,6 +23,7 @@ pytestmark = pytest.mark.e2e
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 BEYONK = FIXTURES / "beyonk" / "transactions.csv"
+BOOKINGS = FIXTURES / "beyonk" / "bookings.csv"
 SALES = FIXTURES / "sumup" / "sales.csv"
 ITEMS = FIXTURES / "sumup" / "items.csv"
 WEEK = ["--from", "2026-11-02", "--to", "2026-11-08"]
@@ -125,4 +126,57 @@ def test_r9_2_the_server_logs_nothing_from_a_file(server: tuple[str, Path], tmp_
     assert hub(url, "beyonk", str(BEYONK), *WEEK).returncode == 0  # imported
     text = log.read_text()
     for value in ("SECRET", "Test Person", "example.com", "ch_SYNTH", "Synthetic", IMPORT_TOKEN):
+        assert value not in text, value
+
+
+def test_6b_bookings_import_twice_then_answer_by_session_date_over_mcp(
+    server: tuple[str, Path], ingest_url: str
+) -> None:
+    url, _ = server
+    first = hub(url, "beyonk-bookings", str(BOOKINGS), *WEEK)
+    assert (first.returncode, first.stderr) == (0, "")
+    assert first.stdout.splitlines() == [
+        "Imported beyonk_bookings: 2026-11-02 to 2026-11-08 (7 days).",
+        "Rows: 5 new, 0 unchanged, 0 replaced, 0 removed (no longer in the file).",
+        "Line items: 9.",
+    ]
+    second = hub(url, "beyonk-bookings", str(BOOKINGS), *WEEK)
+    assert second.stdout.splitlines()[1] == (
+        "Rows: 0 new, 5 unchanged, 0 replaced, 0 removed (no longer in the file)."
+    )
+    sql = (
+        "SELECT session_date, count(*) AS bookings FROM v_bookings WHERE NOT cancelled"
+        " GROUP BY 1 ORDER BY 1"
+    )
+    _, is_error, text = asyncio.run(_call(url, TOKEN, "query", {"sql": sql}))
+    assert not is_error
+    assert text.splitlines()[-5:] == [
+        "session_date,bookings",
+        "2026-11-07,1",
+        "2026-11-08,1",
+        "2026-11-14,1",
+        "2026-12-06,1",
+    ]
+    assert (
+        "Group bookings by session_date for when visits happen, or by business_date for when "
+        "they were made, and say which."
+    ) in text
+
+    _, _, catalogue = asyncio.run(_call(url, TOKEN, "catalogue"))
+    sources = {row[0]: row for row in parse_catalogue(catalogue)["sources"].data}
+    assert sources["beyonk_bookings"][1:3] == ["2026-11-02", "2026-11-08"]
+
+
+def test_r9_2_the_server_logs_nothing_from_a_bookings_file(
+    server: tuple[str, Path], tmp_path: Path
+) -> None:
+    url, log = server
+    bad = tmp_path / "bad.csv"
+    bad.write_bytes(BOOKINGS.read_bytes().replace(b'"25"', b'"SECRET-25"', 1))
+    result = hub(url, "beyonk-bookings", str(bad), *WEEK)
+    assert result.returncode == 1
+    assert "SECRET" not in result.stderr
+    assert hub(url, "beyonk-bookings", str(BOOKINGS), *WEEK).returncode == 0
+    text = log.read_text()
+    for value in ("SECRET", "Test Person", "example.com", "syn00", "Synthetic", "SYNVOUCHER"):
         assert value not in text, value

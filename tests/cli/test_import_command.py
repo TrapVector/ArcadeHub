@@ -19,6 +19,7 @@ from arcadehub.cli.main import build_parser
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 BEYONK = FIXTURES / "beyonk" / "transactions.csv"
+BOOKINGS = FIXTURES / "beyonk" / "bookings.csv"
 SALES = FIXTURES / "sumup" / "sales.csv"
 ITEMS = FIXTURES / "sumup" / "items.csv"
 SECRET_URL = "https://synthetic-secret-host.example"
@@ -93,6 +94,24 @@ def test_beyonk_sends_one_file() -> None:
     assert hub(["import", "beyonk", str(BEYONK), *DATES], service) == 0
     files = json.loads(service.requests[0].content)["files"]
     assert set(files) == {"transactions"}
+
+
+def test_beyonk_bookings_sends_its_file_as_bookings(capsys: pytest.CaptureFixture[str]) -> None:
+    result = RESULT | {"source": "beyonk_bookings", "skipped_voided": 0, "lines": 9}
+    service = Service(body={"result": result})
+    assert hub(["import", "beyonk-bookings", str(BOOKINGS), *DATES, "--trim"], service) == 0
+    sent = json.loads(service.requests[0].content)
+    assert (sent["source"], sent["trim"], set(sent["files"])) == (
+        "beyonk_bookings",
+        True,
+        {"bookings"},
+    )
+    assert gzip.decompress(base64.b64decode(sent["files"]["bookings"])) == BOOKINGS.read_bytes()
+    assert capsys.readouterr().out.splitlines() == [
+        "Imported beyonk_bookings: 2026-11-02 to 2026-11-08 (7 days).",
+        "Rows: 1,412 new, 1,180 unchanged, 3 replaced, 2 removed (no longer in the file).",
+        "Line items: 9.",
+    ]
 
 
 def test_success_prints_counts_and_dates_only(capsys: pytest.CaptureFixture[str]) -> None:

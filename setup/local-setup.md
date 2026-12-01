@@ -2,7 +2,7 @@
 
 How to send a Beyonk or SumUp export to ArcadeHub with `hub import`, from Ubuntu in WSL on Windows. The command sends the file to the service's `/import` endpoint with the import token. It never prints figures: only counts and dates, or which row and column is wrong (spec R5.4, R5.9).
 
-The export formats, and what's checked, are in `docs/beyonk-export-format.md` and `docs/sumup-export-format.md`.
+The export formats, and what's checked, are in `docs/beyonk-export-format.md` (transactions), `docs/beyonk-bookings-export-format.md` (bookings) and `docs/sumup-export-format.md`.
 
 ## One-off setup
 
@@ -24,7 +24,7 @@ In an Ubuntu (WSL) terminal:
    uv sync
    ```
 
-   *Check:* `uv run hub import --help` lists `beyonk` and `sumup`.
+   *Check:* `uv run hub import --help` lists `beyonk`, `beyonk-bookings` and `sumup`.
 4. **The settings.** In Cloud Shell, run the two commands in `docs/deploy.md` step 16: one prints the service's URL, the other the import token. Both are secrets. Copy each straight into `~/ArcadeHub/.env`, nowhere else:
 
    ```bash
@@ -40,7 +40,7 @@ To update the code later: `cd ~/ArcadeHub && git pull && uv sync`.
 ## Getting the files ready
 
 - Keep exports outside `~/ArcadeHub`, for example in Windows' Downloads folder, which WSL sees as `/mnt/c/Users/<your Windows name>/Downloads/`. They're git-ignored anyway, but they don't belong in the repo.
-- **Beyonk:** the transactions export as it downloads (a `.csv` file).
+- **Beyonk:** the transactions export as it downloads (a `.csv` file). For session dates, cancellations, tickets and add-ons, also the bookings export, arranged by sale date, as it downloads. Its `--from` and `--to` are sale dates, like the transactions export's.
 - **SumUp:** open the `.xlsx` export in Excel. For the **Sales** sheet, then the **Sales Items** sheet: click the sheet's tab, then **File → Save As → CSV UTF-8 (Comma delimited)**. Excel saves only the sheet you're on, and may warn about that: that's expected. You get two `.csv` files.
 - Note the dates you exported for. `--from` is the first and `--to` the last. Don't include today: it isn't over yet. If the export runs to today, set `--to` to yesterday and add `--trim`, which drops the rows outside your dates and says how many.
 
@@ -50,6 +50,10 @@ From `~/ArcadeHub`. For example, one week:
 
 ```bash
 uv run hub import beyonk /mnt/c/Users/<you>/Downloads/transactions.csv --from 2026-11-23 --to 2026-11-29
+```
+
+```bash
+uv run hub import beyonk-bookings /mnt/c/Users/<you>/Downloads/bookings.csv --from 2026-11-23 --to 2026-11-29
 ```
 
 ```bash
@@ -91,7 +95,7 @@ done
 uv run hub import sumup --sales "$S" --items "$I" --from 2026-11-01 --to 2026-11-29 --trim
 ```
 
-The same works for Beyonk, with `beyonk "$FILE"` in place of the SumUp arguments. If an import fails with "the import failed" or "can't reach ArcadeHub" partway, re-run that month: nothing from a failed import is kept.
+The same works for Beyonk, with `beyonk "$FILE"` or `beyonk-bookings "$FILE"` in place of the SumUp arguments. If an import fails with "the import failed" or "can't reach ArcadeHub" partway, re-run that month: nothing from a failed import is kept.
 
 ## In a Claude session
 

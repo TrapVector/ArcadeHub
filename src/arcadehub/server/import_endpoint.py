@@ -26,11 +26,14 @@ from arcadehub.core.imports import (
     ImportRange,
     ImportResult,
     InvalidImportError,
+    ParsedBookings,
     ParsedImport,
     problem_lines,
 )
+from arcadehub.db.bookings import write_bookings
 from arcadehub.db.health import DatabaseUnavailableError
 from arcadehub.db.takings import ingest_session, record_failed_import, write_import
+from arcadehub.sources.beyonk_bookings_csv import parse as beyonk_bookings
 from arcadehub.sources.beyonk_csv import parse as beyonk
 from arcadehub.sources.sumup_csv import parse as sumup
 
@@ -39,7 +42,11 @@ IMPORT_PATH = "/import"
 MAX_BODY_BYTES = 32 * 1024 * 1024
 # Files arrive gzipped. Unzipped, all of them together may be at most this big.
 MAX_FILES_BYTES = 200 * 1024 * 1024
-FILES: dict[str, tuple[str, ...]] = {"beyonk": ("transactions",), "sumup": ("sales", "items")}
+FILES: dict[str, tuple[str, ...]] = {
+    "beyonk": ("transactions",),
+    "beyonk_bookings": ("bookings",),
+    "sumup": ("sales", "items"),
+}
 
 
 class ImportRequest(BaseModel):
@@ -48,7 +55,7 @@ class ImportRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    source: Literal["beyonk", "sumup"]
+    source: Literal["beyonk", "beyonk_bookings", "sumup"]
     date_from: date
     date_to: date
     trim: bool = False
@@ -113,13 +120,18 @@ def _import(
         body = {"problems": problem_lines(e.problems), "total": total}
         return JSONResponse(body, status_code=422)
     with ingest_session(url) as conn:
-        result = write_import(conn, parsed, now=clock.now())
+        if isinstance(parsed, ParsedBookings):
+            result = write_bookings(conn, parsed, now=clock.now())
+        else:
+            result = write_import(conn, parsed, now=clock.now())
     return JSONResponse({"result": result_json(result)})
 
 
-def _parse(source: str, rng: ImportRange, files: dict[str, bytes]) -> ParsedImport:
+def _parse(source: str, rng: ImportRange, files: dict[str, bytes]) -> ParsedImport | ParsedBookings:
     if source == "beyonk":
         return beyonk.parse(files["transactions"], rng)
+    if source == "beyonk_bookings":
+        return beyonk_bookings.parse(files["bookings"], rng)
     return sumup.parse(files["sales"], files["items"], rng)
 
 

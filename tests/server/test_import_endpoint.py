@@ -22,6 +22,7 @@ from arcadehub.server.app import build_server, http_middleware
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 BEYONK = (FIXTURES / "beyonk" / "transactions.csv").read_bytes()
+BOOKINGS = (FIXTURES / "beyonk" / "bookings.csv").read_bytes()
 SALES = (FIXTURES / "sumup" / "sales.csv").read_bytes()
 ITEMS = (FIXTURES / "sumup" / "items.csv").read_bytes()
 MCP_TOKEN = "synthetic-mcp-token"
@@ -37,6 +38,8 @@ def pack(data: bytes) -> str:
 def body(source: str = "beyonk", **changes: Any) -> dict[str, Any]:
     if source == "beyonk":
         files = {"transactions": pack(BEYONK)}
+    elif source == "beyonk_bookings":
+        files = {"bookings": pack(BOOKINGS)}
     else:
         files = {"sales": pack(SALES), "items": pack(ITEMS)}
     dates = {"date_from": "2026-11-02", "date_to": "2026-11-08"}
@@ -112,6 +115,31 @@ def test_beyonk_import_twice_reports_counts_and_changes_nothing_the_second_time(
     second = post(ingest_url, body()).json()["result"]
     assert (second["new"], second["unchanged"]) == (0, 5)
     assert counts(ingest_url, "beyonk") == 5
+
+
+def test_beyonk_bookings_import_reports_bookings_and_lines(ingest_url: str) -> None:
+    first = post(ingest_url, body("beyonk_bookings")).json()["result"]
+    assert (first["source"], first["new"], first["lines"]) == ("beyonk_bookings", 5, 9)
+    second = post(ingest_url, body("beyonk_bookings")).json()["result"]
+    assert (second["new"], second["unchanged"], second["lines"]) == (0, 5, 9)
+    with psycopg.connect(ingest_url) as conn:
+        row = conn.execute("SELECT count(*) FROM fact_booking").fetchone()
+    assert row == (5,)
+
+
+def test_beyonk_bookings_takes_only_its_bookings_file(ingest_url: str) -> None:
+    wrong = body("beyonk_bookings", files={"transactions": pack(BEYONK)})
+    response = post(ingest_url, wrong)
+    assert response.status_code == 400
+    assert response.json() == {"error": "beyonk_bookings takes the files bookings."}
+
+
+def test_the_transactions_file_sent_as_bookings_imports_nothing(ingest_url: str) -> None:
+    response = post(ingest_url, body("beyonk_bookings", files={"bookings": pack(BEYONK)}))
+    assert response.status_code == 422
+    assert response.json()["problems"][0].startswith(
+        "its columns don't match the Beyonk bookings format"
+    )
 
 
 def test_sumup_import_takes_both_files(ingest_url: str) -> None:

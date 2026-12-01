@@ -30,7 +30,7 @@ TIMEOUT_S = 300.0  # a first import can take a while; Cloud Run's request limit 
 
 
 def add_parser(commands: Any) -> None:
-    """`hub import beyonk …` and `hub import sumup …`."""
+    """`hub import beyonk …`, `hub import beyonk-bookings …` and `hub import sumup …`."""
     imp = commands.add_parser(
         "import",
         help="Import a Beyonk or SumUp export.",
@@ -44,6 +44,14 @@ def add_parser(commands: Any) -> None:
     )
     beyonk.add_argument("file", type=Path, help="the export, a .csv file")
     _range_args(beyonk)
+    bookings = sources.add_parser(
+        "beyonk-bookings",
+        help="Beyonk's bookings export (docs/beyonk-bookings-export-format.md).",
+        description="Import Beyonk's bookings export (docs/beyonk-bookings-export-format.md). "
+        "--from and --to are the sale dates it was exported for.",
+    )
+    bookings.add_argument("file", type=Path, help="the export, a .csv file")
+    _range_args(bookings)
     sumup = sources.add_parser(
         "sumup",
         help="SumUp's Sales and Sales Items sheets as CSV (docs/sumup-export-format.md).",
@@ -103,14 +111,7 @@ def run_import(
     if args.date_from > args.date_to:
         _err("--from is after --to.")
         return 1
-    paths = (
-        {"transactions": args.file}
-        if args.source == "beyonk"
-        else {
-            "sales": args.sales,
-            "items": args.items,
-        }
-    )
+    source, paths = _files(args)
     files: dict[str, str] = {}
     for name, path in paths.items():
         try:
@@ -120,7 +121,7 @@ def run_import(
             return 1
         files[name] = base64.b64encode(gzip.compress(data)).decode("ascii")
     body = {
-        "source": args.source,
+        "source": source,
         "date_from": args.date_from.isoformat(),
         "date_to": args.date_to.isoformat(),
         "trim": args.trim,
@@ -137,6 +138,15 @@ def run_import(
         _err(f"can't reach ArcadeHub. Check {URL_VAR} and your connection. Nothing was imported.")
         return 1
     return _report(response)
+
+
+def _files(args: argparse.Namespace) -> tuple[str, dict[str, Path]]:
+    """The source's name as the service knows it, and its files by name."""
+    if args.source == "beyonk":
+        return "beyonk", {"transactions": args.file}
+    if args.source == "beyonk-bookings":
+        return "beyonk_bookings", {"bookings": args.file}
+    return "sumup", {"sales": args.sales, "items": args.items}
 
 
 def _report(response: httpx.Response) -> int:
