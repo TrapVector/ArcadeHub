@@ -84,6 +84,67 @@ _CONTENT_SOURCES = ("meta_content", "instagram_stories")
 _ORGANIC_SOURCES = ("meta_page", "instagram")
 
 
+_PARTY_NOTE = "Staff don't always write it, so false doesn't mean no party."
+_MENTIONS_PARTY = ColumnDef(
+    "mentions_party",
+    "boolean",
+    "flag",
+    f"Till sales only: true when any of the sale's lines has notes that mention a party. "
+    f"{_PARTY_NOTE}",
+    None,
+)
+
+# docs/schema.md's meanings for the booking tables, as catalogue shows them.
+_BOOKING_MEANINGS: Final[dict[str, str]] = {
+    "fact_booking.booking_reference": "Beyonk's booking reference. Primary key with source. "
+    "Charges and refunds carry it too.",
+    "fact_booking.sold_at": "When the booking was made.",
+    "fact_booking.business_date": "sold_at as a Europe/London date.",
+    "fact_booking.session_at": "When the session starts. Empty when Beyonk gives only its date.",
+    "fact_booking.session_end_at": "When the session ends.",
+    "fact_booking.session_date": "The session's Europe/London date.",
+    "fact_booking.cancelled": "True when the booking was cancelled.",
+    "fact_booking.channel": "How the booking was made, as Beyonk records it, for example "
+    "booking_system. external is a booking entered by staff and paid at the till.",
+    "fact_booking.paid_at_till": "True when channel is external: the booking's money is in the "
+    "till's takings, not Beyonk's.",
+    "fact_booking.experience_id": "Beyonk's ID for what was booked.",
+    "fact_booking.experience_name": "What was booked, as Beyonk names it.",
+    "fact_booking.ticket_count": "Tickets in the booking.",
+    "fact_booking.attendee_count": "People the booking is for.",
+    "fact_booking.recorded_attendees": "People checked in.",
+    "fact_booking.has_voucher": "True when a voucher code was used. The code isn't kept.",
+    "fact_booking.payment_gbp": "What the customer paid on Beyonk, including VAT.",
+    "fact_booking.refunds_gbp": "What was paid back, as Beyonk shows it.",
+    "fact_booking.balance_gbp": "Payment less refunds, as Beyonk shows it.",
+    "fact_booking.customer_booking_fee_gbp": "The booking fee the customer paid, "
+    "as Beyonk shows it.",
+    "fact_booking.beyonk_fee_gbp": "Beyonk's fee, including VAT.",
+    "fact_booking.processing_fee_gbp": "The card processing fee, including VAT.",
+    "fact_booking.net_revenue_gbp": "Payment less Beyonk's and the card processor's fees, "
+    "still including VAT.",
+    "fact_booking_item.booking_reference": "The booking the line belongs to, in fact_booking.",
+    "fact_booking_item.line_no": "1, 2, …: ticket types in the export's column order, "
+    "then add-ons in the order listed.",
+    "fact_booking_item.kind": "ticket or addon.",
+    "fact_booking_item.item_name": "The ticket type or add-on, as Beyonk names it.",
+    "fact_booking_item.quantity": "How many of it the booking has.",
+}
+
+
+def _booking_column(
+    name: str,
+    type_: str,
+    unit: Unit,
+    *,
+    table: str = "fact_booking",
+    untrusted: bool = False,
+) -> ColumnDef:
+    """A booking view column whose definition is its table column's meaning in the doc."""
+    doc = f"{table}.{name}"
+    return ColumnDef(name, type_, unit, _BOOKING_MEANINGS[doc], doc, untrusted=untrusted)
+
+
 def _content_metrics(*, as_of: bool) -> tuple[ColumnDef, ...]:
     """The lifetime metrics on v_content, and on v_content_snapshots as of each capture."""
     suffix = " As of captured_at." if as_of else ""
@@ -608,7 +669,7 @@ VIEWS: tuple[ViewDef, ...] = (
     ViewDef(
         "v_takings",
         "transaction",
-        ("beyonk", "sumup"),
+        ("beyonk", "beyonk_bookings", "sumup"),
         (
             _UNIT_ID,
             _SOURCE,
@@ -639,16 +700,18 @@ VIEWS: tuple[ViewDef, ...] = (
                 "session_at",
                 "timestamptz",
                 _TS,
-                "Bookings only: when the visit is. "
-                "Empty until Beyonk's bookings export is imported (task 6b).",
-                "fact_takings.session_at",
+                "Bookings only: when the session starts, from the booking with the same "
+                "booking_reference. Null until that booking is imported, or when Beyonk gives "
+                "only its date.",
+                None,
             ),
             ColumnDef(
                 "session_date",
                 "date",
                 _DATE,
-                "session_at as a Europe/London date.",
-                "fact_takings.session_date",
+                "Bookings only: the session's Europe/London date, from the booking with the same "
+                "booking_reference. Null until that booking is imported.",
+                None,
             ),
             ColumnDef(
                 "original_business_date",
@@ -695,6 +758,23 @@ VIEWS: tuple[ViewDef, ...] = (
                 "Bookings only: the fees Beyonk and the card processor kept, including VAT.",
                 "fact_takings.fees_gbp",
             ),
+            ColumnDef(
+                "booking_provider",
+                "text",
+                "text",
+                "Till sales only: SumUp's Booking Provider, when the sale was linked to a booking.",
+                "fact_takings.booking_provider",
+            ),
+            ColumnDef(
+                "booking_reference",
+                "text",
+                "id",
+                "The booking the row is for: for a booking payment, Beyonk's reference from the "
+                "end of item_name; for a till sale, SumUp's Booking Reference. "
+                "Empty when there's none.",
+                "fact_takings.booking_reference",
+            ),
+            _MENTIONS_PARTY,
         ),
     ),
     ViewDef(
@@ -782,6 +862,73 @@ VIEWS: tuple[ViewDef, ...] = (
                 "Line amount including VAT. Negative for a refund.",
                 "fact_takings_item.amount_gross_gbp",
             ),
+            ColumnDef(
+                "item_note_mentions_party",
+                "boolean",
+                "flag",
+                "True when the line's notes mention a party. "
+                "Staff don't always write it, so false doesn't mean no party.",
+                None,
+            ),
+        ),
+    ),
+    ViewDef(
+        "v_bookings",
+        "booking",
+        ("beyonk_bookings",),
+        (
+            _UNIT_ID,
+            _SOURCE,
+            _PLATFORM,
+            _booking_column("booking_reference", "text", "id"),
+            _booking_column("sold_at", "timestamptz", _TS),
+            _booking_column("business_date", "date", _DATE),
+            _booking_column("session_at", "timestamptz", _TS),
+            _booking_column("session_end_at", "timestamptz", _TS),
+            _booking_column("session_date", "date", _DATE),
+            _booking_column("cancelled", "boolean", "flag"),
+            _booking_column("channel", "text", "text"),
+            _booking_column("paid_at_till", "boolean", "flag"),
+            _booking_column("experience_id", "text", "id"),
+            _booking_column("experience_name", "text", "text", untrusted=True),
+            _booking_column("ticket_count", "integer", "count"),
+            _booking_column("attendee_count", "integer", "count"),
+            _booking_column("recorded_attendees", "integer", "count"),
+            _booking_column("has_voucher", "boolean", "flag"),
+            _booking_column("payment_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("refunds_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("balance_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("customer_booking_fee_gbp", "numeric(12,2)", "GBP as reported"),
+            _booking_column("beyonk_fee_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("processing_fee_gbp", "numeric(12,2)", "GBP inc-VAT"),
+            _booking_column("net_revenue_gbp", "numeric(12,2)", "GBP inc-VAT"),
+        ),
+    ),
+    ViewDef(
+        "v_booking_items",
+        "booking line",
+        ("beyonk_bookings",),
+        (
+            _UNIT_ID,
+            _SOURCE,
+            _PLATFORM,
+            _booking_column("booking_reference", "text", "id", table="fact_booking_item"),
+            _booking_column("line_no", "integer", "count", table="fact_booking_item"),
+            _booking_column("kind", "text", "text", table="fact_booking_item"),
+            _booking_column("item_name", "text", "text", table="fact_booking_item", untrusted=True),
+            _booking_column("quantity", "integer", "count", table="fact_booking_item"),
+            ColumnDef("sold_at", "timestamptz", _TS, "When the booking was made.", None),
+            ColumnDef(
+                "business_date",
+                "date",
+                _DATE,
+                "The booking's business date, as in v_bookings.",
+                None,
+            ),
+            ColumnDef(
+                "session_date", "date", _DATE, "The booking's session date, as in v_bookings.", None
+            ),
+            ColumnDef("cancelled", "boolean", "flag", "True when the booking was cancelled.", None),
         ),
     ),
     ViewDef(

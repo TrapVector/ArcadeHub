@@ -7,7 +7,7 @@ worked out from the data by the functions at the end.
 from dataclasses import dataclass
 from datetime import date
 
-from arcadehub.catalogue.views import VIEWS
+from arcadehub.catalogue.views import VIEWS_BY_NAME
 
 ALL = "all"
 BUSINESS_TIME_ZONE = "Europe/London"
@@ -57,8 +57,8 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
     ),
     Caveat(
         "v_takings",
-        "Bookings have no session dates yet (session_at is null): "
-        "their business_date is the date they were bought.",
+        "session_at and session_date come from Beyonk's bookings export: they're null for a "
+        "booking payment whose booking isn't imported yet, and for till sales.",
     ),
     Caveat(
         "v_takings",
@@ -67,21 +67,56 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
         "split across both. No payment counted in both has been found. "
         "Report the two separately.",
     ),
-    Caveat("v_takings_items", "Only till sales have lines so far; bookings have none yet."),
+    Caveat(
+        "v_takings_items",
+        "Only till sales have lines. A booking's tickets and add-ons are in v_booking_items.",
+    ),
+    Caveat(
+        "v_bookings",
+        "Bookings aren't takings: count money taken from v_takings. A booking paid at the till "
+        "(paid_at_till) has no Beyonk payment; its money is in the till's takings.",
+    ),
+    Caveat(
+        "v_bookings",
+        "Cancelled bookings are kept, with cancelled true. Leave them out when counting visits "
+        "or people.",
+    ),
+    Caveat(
+        "v_bookings",
+        "Group bookings by session_date for when visits happen, or by business_date for when "
+        "they were made, and say which.",
+    ),
+    Caveat(
+        "v_booking_items",
+        "Booking lines have quantities but no prices: Beyonk's export doesn't give them.",
+    ),
 )
+
+# The views an import source's coverage caveat goes on (R5.10).
+_COVERAGE_VIEWS: dict[str, tuple[str, ...]] = {
+    "beyonk": ("v_takings",),
+    "sumup": ("v_takings", "v_takings_items"),
+    "beyonk_bookings": ("v_bookings", "v_booking_items"),
+}
 
 
 def takings_coverage(source: str, covered_to: date | None) -> list[Caveat]:
     """R5.10: how far an import source's takings reach, on every view holding them."""
     if covered_to is None:
         text = f"{source} has no imports yet."
+    elif source == "beyonk_bookings":
+        day = covered_to.isoformat()
+        text = (
+            f"{source} covers bookings made up to {day}. Later bookings aren't in yet: "
+            f"sessions after {day} may have more bookings than shown."
+        )
     else:
         text = (
             f"{source} takings cover business dates up to {covered_to.isoformat()}. "
             "Later dates aren't in yet; they aren't zero."
         )
-    views = [v.name for v in VIEWS if source in v.sources and v.name.startswith("v_takings")]
-    return [Caveat(view, text) for view in views]
+    views = _COVERAGE_VIEWS.get(source, ())
+    return [Caveat(view, text) for view in views if source in VIEWS_BY_NAME[view].sources]
 
 
 def account_time_zone(source: str, account_id: str, time_zone: str | None) -> Caveat | None:
