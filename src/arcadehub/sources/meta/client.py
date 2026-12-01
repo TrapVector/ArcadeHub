@@ -146,6 +146,25 @@ class HttpGraphClient:
         raise failure
 
 
+class MissingTokenClient:
+    """Stands in when ARCADEHUB_META_TOKEN isn't set, so the run fails and is logged (R1.6)."""
+
+    def get(
+        self,
+        label: str,
+        path: str,
+        params: Mapping[str, str],
+        token: str | None = None,
+        *,
+        keep_tokens: bool = False,
+    ) -> dict[str, Any]:
+        raise SyncError(
+            "meta_token",
+            "ARCADEHUB_META_TOKEN isn't set: the job needs the meta-token secret "
+            "(docs/deploy.md step 17).",
+        )
+
+
 class FakeGraphClient:
     """Answers from a table of (label, path) -> body, or raises a given SyncError. For tests.
 

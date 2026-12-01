@@ -30,6 +30,7 @@ def test_secret_manager_secrets_the_workflow_mounts_are_created_and_granted() ->
         "import-token",
         "db-urls",
         "github-issues-token",
+        "meta-token",
     }
     for secret in mounted:
         assert f"gcloud secrets create {secret} " in DOC, secret
@@ -38,6 +39,8 @@ def test_secret_manager_secrets_the_workflow_mounts_are_created_and_granted() ->
     assert "gcloud secrets add-iam-policy-binding import-token " in DOC
     assert "add-iam-policy-binding db-owner-url" in DOC
     assert "for s in db-urls github-issues-token; do" in DOC
+    # Step 17 (task 8): the sync job reads the Meta token.
+    assert "gcloud secrets add-iam-policy-binding meta-token " in DOC
 
 
 def test_service_accounts_the_workflow_uses_are_created() -> None:

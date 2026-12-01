@@ -86,7 +86,7 @@ def _sync_deps() -> sync_commands.Deps:
     return sync_commands.Deps(
         clock=SystemClock(),
         connect=lambda: psycopg.connect(url),
-        make_source=lambda name: build_source(name, http),
+        make_source=lambda name: build_source(name, http, secrets),
         issues=issues,
         out=sys.stdout,
     )

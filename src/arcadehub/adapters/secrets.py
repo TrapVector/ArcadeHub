@@ -22,6 +22,7 @@ class Secret(StrEnum):
     IMPORT_TOKEN = "ARCADEHUB_IMPORT_TOKEN"
     DB_URLS = "ARCADEHUB_DB_URLS"
     GITHUB_TOKEN = "ARCADEHUB_GITHUB_TOKEN"  # github-issues-token: sync-failure issues
+    META_TOKEN = "ARCADEHUB_META_TOKEN"  # meta-token: the Meta system user's token
 
 
 class DbLogin(StrEnum):
