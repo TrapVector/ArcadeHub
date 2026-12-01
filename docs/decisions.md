@@ -611,3 +611,11 @@ Format:
 - **Who:** Jeff (choice); Claude (tolerance, wording)
 - **Revisit if:** the transactions or till export shows the same floats.
 - **Approved 2026-12-01:** Jeff agreed contract v1.3 and the error wording "has a fraction of a penny (more than 2 decimal places)."
+
+## 2026-12-01 — Task 6b done
+- **Context:** Task 6b's last "Done when", after PRs #18, #19 and #20 merged.
+- **Decision:**
+  - Jeff ran the real bookings imports from WSL, 1 July to 29 November; `catalogue` shows `beyonk_bookings` coverage for those dates. The first July run failed on money written as floats, fixed in PR #20.
+  - O21 resolved: through `query`, every booking with a Beyonk charge was made within 5 minutes of its charge, in summer and winter time alike, with no one-hour gaps. The export's times are UK local time. Counts only were reported in the session.
+- **Who:** Jeff (imports); Claude (check, record)
+- **Revisit if:** a later import shows bookings an hour away from their charges.

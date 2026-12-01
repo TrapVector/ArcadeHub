@@ -22,7 +22,7 @@ hub import beyonk-bookings <file.csv> --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--t
 ## Terms and coordinates
 
 - **Booking:** one row, identified by `booking_id`. The same code ends the transactions export's `description`, in brackets, so a charge or refund is linked to its booking.
-- **UK time:** `when`, `start` and `finish` are wall-clock times in Europe/London, like `2026-11-21 14:19` (seconds allowed). A time in the repeated hour when the clocks go back is taken as the first one; a time in the hour skipped when they go forward fails the import. (Assumed from the export; checked after Jeff's first import, spec O21.)
+- **UK time:** `when`, `start` and `finish` are wall-clock times in Europe/London, like `2026-11-21 14:19` (seconds allowed). A time in the repeated hour when the clocks go back is taken as the first one; a time in the hour skipped when they go forward fails the import. (Confirmed on the first imports, spec O21.)
 - **UK date:** a time's calendar date in Europe/London, with no late-night cut-off (spec R2.5). A booking's sale date is `when`'s.
 - **Range:** from 00:00 UK time on `--from` up to midnight at the end of `--to`, by sale time.
 - **Empty:** a cell that is blank, or holds only `-`, is empty.
