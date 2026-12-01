@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "name": "page_total_media_view_unique",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_total_media_view_unique/day",
+      "values": [
+        {
+          "value": 240,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 250,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    }
+  ]
+}

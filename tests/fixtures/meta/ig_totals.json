@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "id": "222/insights/x/day",
+      "name": "profile_links_taps",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 2
+      }
+    },
+    {
+      "id": "222/insights/x/day",
+      "name": "replies",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 1
+      }
+    },
+    {
+      "id": "222/insights/x/day",
+      "name": "reposts",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 0
+      }
+    },
+    {
+      "id": "222/insights/x/day",
+      "name": "accounts_engaged",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "total_value": {
+        "value": 14
+      }
+    }
+  ]
+}

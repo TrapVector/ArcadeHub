@@ -1,0 +1,136 @@
+{
+  "data": [
+    {
+      "name": "page_media_view",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_media_view/day",
+      "values": [
+        {
+          "value": 410,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 385,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_post_engagements",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_post_engagements/day",
+      "values": [
+        {
+          "value": 31,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 27,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_views_total",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_views_total/day",
+      "values": [
+        {
+          "value": 12,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": -1,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_total_actions",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_total_actions/day",
+      "values": [
+        {
+          "value": 3,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 0,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_follows",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_follows/day",
+      "values": [
+        {
+          "value": 1520,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 1522,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_daily_follows_unique",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_daily_follows_unique/day",
+      "values": [
+        {
+          "value": 4,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 2,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_daily_unfollows_unique",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_daily_unfollows_unique/day",
+      "values": [
+        {
+          "value": 1,
+          "end_time": "2026-11-03T08:00:00+0000"
+        },
+        {
+          "value": 0,
+          "end_time": "2026-11-04T08:00:00+0000"
+        }
+      ]
+    },
+    {
+      "name": "page_video_views",
+      "period": "day",
+      "title": "Synthetic",
+      "description": "Synthetic.",
+      "id": "111/insights/page_video_views/day",
+      "values": [
+        {
+          "value": 55,
+          "end_time": "2026-11-03T08:00:00+0000"
+        }
+      ]
+    }
+  ]
+}
