@@ -19,7 +19,7 @@ from arcadehub.core.imports import (
     CsvRecord,
     ImportRange,
     InvalidImportError,
-    OptionalMoney,
+    OptionalFloatMoney,
     OptionalText,
     OptionalUkLocalTime,
     ParsedBookings,
@@ -131,16 +131,16 @@ class BookingRow(BaseModel):
     attendee_count: Count = None
     addons: OptionalText = None
     voucher_code: OptionalText = None
-    customer_booking_fee: OptionalMoney = None
+    customer_booking_fee: OptionalFloatMoney = None
     currency: RequiredText
-    payment: OptionalMoney = None
-    refunds: OptionalMoney = None
-    balance: OptionalMoney = None
-    beyonk_fee_inc_vat: OptionalMoney = None
-    processing_fee_inc_vat: OptionalMoney = None
-    beyonk_vat: OptionalMoney = None
-    payment_provider_fee: OptionalMoney = None
-    net_revenue: OptionalMoney = None
+    payment: OptionalFloatMoney = None
+    refunds: OptionalFloatMoney = None
+    balance: OptionalFloatMoney = None
+    beyonk_fee_inc_vat: OptionalFloatMoney = None
+    processing_fee_inc_vat: OptionalFloatMoney = None
+    beyonk_vat: OptionalFloatMoney = None
+    payment_provider_fee: OptionalFloatMoney = None
+    net_revenue: OptionalFloatMoney = None
     session_day: UkDate = Field(alias="date")
     start: OptionalUkLocalTime = None
     finish: OptionalUkLocalTime = None

@@ -603,3 +603,10 @@ Format:
 - **Revisit if:** the question's options change in Beyonk.
 - **Single choice (Jeff, 2026-12-01):** a customer picks one option, so a cell holds one label; a combination of labels would be `other`. The contract and the column's definition no longer mention several answers.
 - **Approved 2026-12-01:** Jeff agreed contract v1.2, schema v1.4 and the stored name TikTok.
+
+## 2026-12-01 — Task 6b follow-up: money written as floats in the bookings export
+- **Context:** Jeff's first real bookings import (July) failed on six `customer_booking_fee` cells. Using a script that printed only those cells, Jeff found Beyonk writes some amounts as floats, like `0.47000000000000003` for 0.47.
+- **Decision:** option A (Jeff). In the bookings export, a money value with more than 2 decimal places is stored as its whole number of pence when it's within a millionth of a pound of one; otherwise the import fails, naming the row and column ("has a fraction of a penny"). It applies to every money column in that export; the transactions and till imports are unchanged. Contract v1.3 DRAFT.
+- **Alternatives:** B, rounding every value to the penny (would hide a real fraction); storing more decimal places (no use for a fraction of a penny).
+- **Who:** Jeff (choice); Claude (tolerance, wording)
+- **Revisit if:** the transactions or till export shows the same floats.

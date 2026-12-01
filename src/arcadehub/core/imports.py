@@ -113,6 +113,31 @@ def _optional_money(value: Any) -> Decimal | None:
     return _money(value) if _text(value) else None
 
 
+_FLOAT_MONEY = re.compile(r"-?\d+\.\d{3,}")
+_PENNY = Decimal("0.01")
+# How far a value written as a float may be from a whole number of pence (a millionth of a
+# pound): far more than a float's error, far less than any real fraction of a penny.
+FLOAT_TOLERANCE = Decimal("0.000001")
+
+
+def _float_money(value: Any) -> Decimal:
+    """Money that may be written as a float, like 0.47000000000000003 for 0.47: within
+    FLOAT_TOLERANCE of a whole number of pence, it's that amount. A real fraction of a
+    penny, like 0.4675, is refused (Beyonk bookings export, Jeff 2026-12-01)."""
+    text = _required(value)
+    if not _FLOAT_MONEY.fullmatch(text):
+        return _money(text)
+    exact = Decimal(text)
+    pence = exact.quantize(_PENNY)
+    if abs(exact - pence) > FLOAT_TOLERANCE:
+        raise _bad("has a fraction of a penny (more than 2 decimal places)")
+    return _money(str(pence))
+
+
+def _optional_float_money(value: Any) -> Decimal | None:
+    return _float_money(value) if _text(value) else None
+
+
 def _optional_rate(value: Any) -> Decimal | None:
     """A percentage as numeric(5,2) holds it: under 1000, at most 2 decimal places."""
     text = _text(value)
@@ -212,6 +237,7 @@ RequiredText = Annotated[str, BeforeValidator(_required)]
 OptionalText = Annotated[str | None, BeforeValidator(_optional_text)]
 Money = Annotated[Decimal, BeforeValidator(_money)]
 OptionalMoney = Annotated[Decimal | None, BeforeValidator(_optional_money)]
+OptionalFloatMoney = Annotated[Decimal | None, BeforeValidator(_optional_float_money)]
 OptionalRate = Annotated[Decimal | None, BeforeValidator(_optional_rate)]
 OptionalCount = Annotated[int | None, BeforeValidator(_optional_count)]
 UtcTime = Annotated[datetime, BeforeValidator(read_utc_time)]
