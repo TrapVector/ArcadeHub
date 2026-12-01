@@ -200,8 +200,8 @@ _UPSERT = """
 INSERT INTO fact_takings (
     unit_id, source, transaction_id, kind, sold_at, business_date, original_business_date,
     item_name, quantity, amount_net_gbp, amount_gross_gbp, fees_gbp, extra_json,
-    sync_run_id, raw_payload_id
-) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    booking_reference, booking_provider, sync_run_id, raw_payload_id
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (source, transaction_id) DO UPDATE SET
     kind = EXCLUDED.kind,
     sold_at = EXCLUDED.sold_at,
@@ -213,17 +213,20 @@ ON CONFLICT (source, transaction_id) DO UPDATE SET
     amount_gross_gbp = EXCLUDED.amount_gross_gbp,
     fees_gbp = EXCLUDED.fees_gbp,
     extra_json = EXCLUDED.extra_json,
+    booking_reference = EXCLUDED.booking_reference,
+    booking_provider = EXCLUDED.booking_provider,
     sync_run_id = EXCLUDED.sync_run_id,
     raw_payload_id = EXCLUDED.raw_payload_id
 WHERE (
     fact_takings.kind, fact_takings.sold_at, fact_takings.business_date,
     fact_takings.original_business_date, fact_takings.item_name, fact_takings.quantity,
     fact_takings.amount_net_gbp, fact_takings.amount_gross_gbp, fact_takings.fees_gbp,
-    fact_takings.extra_json
+    fact_takings.extra_json, fact_takings.booking_reference, fact_takings.booking_provider
 ) IS DISTINCT FROM (
     EXCLUDED.kind, EXCLUDED.sold_at, EXCLUDED.business_date, EXCLUDED.original_business_date,
     EXCLUDED.item_name, EXCLUDED.quantity, EXCLUDED.amount_net_gbp, EXCLUDED.amount_gross_gbp,
-    EXCLUDED.fees_gbp, EXCLUDED.extra_json
+    EXCLUDED.fees_gbp, EXCLUDED.extra_json, EXCLUDED.booking_reference,
+    EXCLUDED.booking_provider
 )
 RETURNING (xmax = 0) AS inserted
 """
@@ -252,6 +255,8 @@ def _upsert(
                     t.amount_gross_gbp,
                     t.fees_gbp,
                     Jsonb(t.extra),
+                    t.booking_reference,
+                    t.booking_provider,
                     run_id,
                     raw_id,
                 )

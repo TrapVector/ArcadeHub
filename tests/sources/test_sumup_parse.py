@@ -280,3 +280,18 @@ def test_rule_8_trimmed_sales_and_their_lines_arent_checked() -> None:
     parsed = parse(sales, items, ImportRange(date(2026, 11, 3), date(2026, 11, 8), trim=True))
     assert parsed.trimmed == 1
     assert "s-0001" not in {t.transaction_id for t in parsed.takings}
+
+
+def test_o19_booking_provider_and_reference_are_kept_in_their_own_fields() -> None:
+    sales = edit(SALES, 6, "Booking Provider", "Synthetic Provider")
+    sales = edit(sales, 6, "Booking Reference", "syn005")
+    takings = {t.transaction_id: t for t in parse(sales, ITEMS, WEEK).takings}
+    assert (takings["s-0001"].booking_provider, takings["s-0001"].booking_reference) == (
+        "Synthetic Provider",
+        "syn005",
+    )
+    assert takings["s-0001"].extra["Booking Reference"] == "syn005"  # still in extra_json
+    assert (takings["s-0002"].booking_provider, takings["s-0002"].booking_reference) == (
+        None,
+        None,
+    )

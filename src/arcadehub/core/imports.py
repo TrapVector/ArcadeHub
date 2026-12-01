@@ -326,6 +326,17 @@ def mentions(text: str | None, word: str) -> bool:
     return word.lower() in (text or "").lower()
 
 
+# The bracketed code that ends a Beyonk description: its booking reference (spec O18).
+# migrations/0003_beyonk_bookings.sql uses the same pattern for rows imported before it.
+_BOOKING_REFERENCE = re.compile(r"\(([^()]+)\)\s*$")
+
+
+def booking_reference_in(description: str | None) -> str | None:
+    """The booking reference at the end of a Beyonk description, or None if there isn't one."""
+    m = _BOOKING_REFERENCE.search(description or "")
+    return (m[1].strip() or None) if m else None
+
+
 # --- what a parsed file holds ---------------------------------------------------------
 
 
@@ -373,6 +384,8 @@ class Taking:
     extra: dict[str, Any]
     refunds: str | None = None  # the transaction a refund pays back, when the export says
     original_business_date: date | None = None  # filled when the refunded sale is known
+    booking_reference: str | None = None  # the booking the payment is for (spec O18, O19)
+    booking_provider: str | None = None  # till sales: SumUp's Booking Provider (O19)
 
     @property
     def business_date(self) -> date:

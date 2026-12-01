@@ -282,3 +282,45 @@ def test_r5_7_a_refund_imported_before_its_sale_gets_the_date_when_the_sale_arri
         "SELECT original_business_date FROM fact_takings WHERE transaction_id = 're_SYNTH0004'"
     ).fetchone()
     assert row == (date(2026, 10, 30),)
+
+
+# --- O19: the till's booking fields and party flags in the views ----------------------------
+
+
+def test_o19_v_takings_shows_booking_references_and_the_till_party_flag(
+    db: psycopg.Connection,
+) -> None:
+    as_ingest(db)
+    import_beyonk(db)
+    sales = edit(SALES, 5, 6, "Booking Provider", "Synthetic Provider")
+    import_sumup(db, sales=edit(sales, 5, 6, "Booking Reference", "syn005"))
+    db.execute("RESET ROLE")
+    db.execute("SET LOCAL ROLE arcadehub_reader")
+    rows = {
+        r[0]: r[1:]
+        for r in db.execute(
+            "SELECT transaction_id, booking_provider, booking_reference, mentions_party"
+            " FROM v_takings"
+        ).fetchall()
+    }
+    assert rows["ch_SYNTH0001"] == (None, "syn001", None)  # a booking payment: no till flag
+    assert rows["s-0001"] == ("Synthetic Provider", "syn005", False)
+    assert rows["s-0005"] == (None, "SYN-REF-1", True)  # its MISC line's notes mention a party
+    lines: dict[str, bool] = dict(
+        db.execute(
+            "SELECT transaction_id || '/' || line_no, item_note_mentions_party FROM v_takings_items"
+        ).fetchall()
+    )
+    assert lines["s-0005/1"] is True
+    assert lines["s-0001/1"] is False
+
+
+def test_o19_a_re_import_after_the_migration_finds_rows_unchanged(db: psycopg.Connection) -> None:
+    # The references the import records match what the migration filled in for older rows.
+    as_ingest(db)
+    import_beyonk(db)
+    db.execute("UPDATE fact_takings SET booking_reference = NULL WHERE source = 'beyonk'")
+    second = import_beyonk(db)
+    assert second.replaced == 5
+    third = import_beyonk(db)
+    assert (third.new, third.unchanged, third.replaced) == (0, 5, 0)
