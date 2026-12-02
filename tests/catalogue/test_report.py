@@ -296,3 +296,11 @@ def test_organic_queries_say_views_include_ads_and_instagram_has_no_profile_visi
 def test_r4_1_reach_queries_say_to_pick_one_period_length() -> None:
     caveats = query_context({"v_reach_period"}, STATUSES, ZONES)[1]
     assert any("pick one period length" in c for c in caveats)
+
+
+def test_organic_queries_say_follows_are_new_follows_and_where_unfollows_are() -> None:
+    caveats = query_context({"v_organic_daily"}, STATUSES, ZONES)[1]
+    assert any(
+        c.startswith("On both platforms, follows counts new follows only") and "(unfollows)" in c
+        for c in caveats
+    )
