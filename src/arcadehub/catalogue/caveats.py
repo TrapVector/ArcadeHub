@@ -65,6 +65,11 @@ FIXED_CAVEATS: tuple[Caveat, ...] = (
         "Instagram's followers is read once a day by the daily sync, so backfilled days have none.",
     ),
     Caveat(
+        "v_organic_daily",
+        "On both platforms, follows counts new follows only. Unfollows are in metrics_json "
+        "(unfollows); subtract them for net follower growth, which is what Instagram's app shows.",
+    ),
+    Caveat(
         "v_reach_period",
         "Facebook Page reach comes for 1, 7 and 28 days ending each day: pick one period "
         "length. Instagram's is daily only.",
