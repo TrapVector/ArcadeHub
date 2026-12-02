@@ -647,3 +647,15 @@ Format:
 - **Claude's calls:** Graph API v27.0, pinned; a 28-day trailing window for both sources; Page insights in requests of up to 90 days (Meta's limit), Instagram's in 30-day requests for reach and one request set per day for the rest; a metric Meta rejects fails the run (spec §7), a metric Meta returns no value for is null (R4.3), and a value of −1 is null and listed in `below_threshold` (R4.7).
 - **Who:** Jeff (setup, metrics, ads, reach periods, backfill depth, expiry); Claude (API details).
 - **Revisit if:** the arcade adds a second Page or Instagram account; Meta changes a metric (the monthly upstream watch, R10.4); the security pass changes the token's expiry.
+
+## 2026-12-02 — Task 8 done
+- **Context:** Task 8's "Done when", after [PR #23](https://github.com/TrapVector/ArcadeHub/pull/23) merged and deployed.
+- **Decision:**
+  - Jeff ran `docs/deploy.md` step 18. The first daily run succeeded for `bank_holidays`, `meta_page` and `instagram`. The window ended on the last complete Meta day, so the Page's date bounds are right (reflection finding 4). Both backfills from 2026-01-01 succeeded in every chunk.
+  - Instagram served its whole history back to 1 January 2026, not the 90 days expected, so the history goal (spec §3) holds from the start.
+  - Meta returned zeros, not nothing, for days before each account had any activity, so those days were written with zeros. The task 8 decision expected them not to be written. Jeff chose to keep them (option A): the zeros are true, the first activity is visible in the data, and annotation 2 records the opening. Not chosen: deleting the leading all-zero days and skipping them in future syncs.
+  - Spot check (Jeff, 22 to 28 November): Facebook matched Meta's Insights. Instagram's net follows for the week differed slightly from the app's. Meta's day boundaries (US Pacific time) and its estimates allow for that, and no whole-day shift explains it. But the checking session first reported new follows as if they were net, before finding the unfollows in `metrics_json`.
+  - So a caveat now says that on both platforms `follows` counts new follows only, and that unfollows are in `metrics_json` (wording agreed with Jeff, 2026-12-02). Facebook and Instagram store follows, unfollows and followers the same way; Facebook's follower count also goes back to January. A `net_follows` measure is raised for task 11's measures (`docs/plan.md`).
+  - Jeff merged PR #23 with the other organic caveats as drafted there.
+- **Who:** Jeff (runs, spot check, option A, wording); Claude (checks through the connector, counts only).
+- **Revisit if:** later spot checks differ by more than Meta's day boundaries explain.

@@ -125,7 +125,7 @@ Status: all tasks are unblocked by the spec (agreed 2026-11-29). Account items e
 **Depends on:** 6a, 9, 10. **Touches:** `src/arcadehub/server/tools/metrics.py`, `src/arcadehub/server/tools/content.py`, `src/arcadehub/core/metrics.py`, `migrations/0007_*.sql` (views) if needed, `docs/schema.md` (views, version bump), `tests/`.
 - `metrics(...)` per `docs/mcp-api.md`: measures and dimensions from the views, grains, filters, `date_basis` for bookings (R5.3), refusing reach aggregation (R4.1), takings split by source with the cross-source caveat (R5.6), calendar dimensions (`dow`, `school_period`, bank holidays).
 - `content(...)`: top and bottom posts, captions on the `untrusted` line.
-- **Ask first:** the measure names and definitions (each is a metric definition, so Jeff approves it), for example `spend_gbp`, `takings_net_gbp`, `bookings_count`, `cost_per_link_click_gbp`; the tool descriptions.
+- **Ask first:** the measure names and definitions (each is a metric definition, so Jeff approves it), for example `spend_gbp`, `takings_net_gbp`, `bookings_count`, `cost_per_link_click_gbp`; the tool descriptions. Raised 2026-12-02 (task 8): a `net_follows` measure (`follows` minus `metrics_json` `unfollows`, the same on Facebook and Instagram), so net follower growth needs no digging; look at measures thoroughly then.
 - **Done when:** the three example questions from the brief ("What did each £ of Meta spend in October return in bookings?", "Which posts drove profile visits, and did those weeks book better?", "How do half-term weeks compare with term weeks, per channel?") each have an end-to-end test on synthetic data with a known answer; every remaining `docs/mcp-api.md` rule has a test.
 
 ### 12. Upstream-change watch and M1 exit readiness
